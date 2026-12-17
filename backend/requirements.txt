@@ -1,0 +1,8 @@
+fastapi>=0.118,<1
+uvicorn>=0.37,<1
+pydantic>=2.11,<3
+pydantic-settings>=2.10,<3
+boto3>=1.40,<2
+httpx>=0.28,<1
+pytest>=8.4,<10
+ortools==9.15.6755

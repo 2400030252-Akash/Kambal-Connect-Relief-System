@@ -1,0 +1,690 @@
+{
+  "version": 1,
+  "seededAt": "2026-01-01T12:00:00.000Z",
+  "shelters": [
+    {
+      "id": "SH-001",
+      "name": "Yamuna Haven",
+      "location": "Kashmere Gate",
+      "lat": 28.671,
+      "lng": 77.23,
+      "residents": 105,
+      "blankets": 40,
+      "children": 22,
+      "elderly": 12,
+      "priority": "Critical",
+      "status": "Awaiting relief",
+      "updatedAt": "2026-01-01T11:52:00.000Z"
+    },
+    {
+      "id": "SH-002",
+      "name": "Umeed Shelter",
+      "location": "Karol Bagh",
+      "lat": 28.651,
+      "lng": 77.185,
+      "residents": 85,
+      "blankets": 30,
+      "children": 15,
+      "elderly": 9,
+      "priority": "Critical",
+      "status": "Awaiting relief",
+      "updatedAt": "2026-01-01T11:35:00.000Z"
+    },
+    {
+      "id": "SH-003",
+      "name": "Asha Kiran Home",
+      "location": "Nizamuddin",
+      "lat": 28.588,
+      "lng": 77.252,
+      "residents": 120,
+      "blankets": 50,
+      "children": 30,
+      "elderly": 16,
+      "priority": "Critical",
+      "status": "Awaiting relief",
+      "updatedAt": "2026-01-01T11:56:00.000Z"
+    },
+    {
+      "id": "SH-004",
+      "name": "Savera House",
+      "location": "Lajpat Nagar",
+      "lat": 28.566,
+      "lng": 77.21,
+      "residents": 75,
+      "blankets": 35,
+      "children": 13,
+      "elderly": 7,
+      "priority": "Medium",
+      "status": "Awaiting relief",
+      "updatedAt": "2026-01-01T10:55:00.000Z"
+    },
+    {
+      "id": "SH-005",
+      "name": "Sahara Refuge",
+      "location": "Rajouri Garden",
+      "lat": 28.642,
+      "lng": 77.121,
+      "residents": 80,
+      "blankets": 35,
+      "children": 19,
+      "elderly": 10,
+      "priority": "High",
+      "status": "Awaiting relief",
+      "updatedAt": "2026-01-01T10:45:00.000Z"
+    },
+    {
+      "id": "SH-006",
+      "name": "Muskaan Centre",
+      "location": "Patel Nagar",
+      "lat": 28.614,
+      "lng": 77.157,
+      "residents": 60,
+      "blankets": 25,
+      "children": 12,
+      "elderly": 8,
+      "priority": "Medium",
+      "status": "Awaiting relief",
+      "updatedAt": "2026-01-01T10:18:00.000Z"
+    },
+    {
+      "id": "SH-007",
+      "name": "Nayi Disha Home",
+      "location": "Laxmi Nagar",
+      "lat": 28.633,
+      "lng": 77.284,
+      "residents": 98,
+      "blankets": 48,
+      "children": 20,
+      "elderly": 13,
+      "priority": "High",
+      "status": "Awaiting relief",
+      "updatedAt": "2026-01-01T11:21:00.000Z"
+    },
+    {
+      "id": "SH-008",
+      "name": "Sukoon Shelter",
+      "location": "Shahdara",
+      "lat": 28.675,
+      "lng": 77.314,
+      "residents": 70,
+      "blankets": 40,
+      "children": 8,
+      "elderly": 4,
+      "priority": "Low",
+      "status": "Awaiting relief",
+      "updatedAt": "2026-01-01T09:16:00.000Z"
+    }
+  ],
+  "warehouses": [
+    {
+      "id": "WH-01",
+      "lat": 28.681,
+      "lng": 77.223,
+      "name": "North Depot",
+      "location": "Civil Lines"
+    },
+    {
+      "id": "WH-02",
+      "lat": 28.644,
+      "lng": 77.214,
+      "name": "Central Store",
+      "location": "Paharganj"
+    },
+    {
+      "id": "WH-03",
+      "lat": 28.539,
+      "lng": 77.274,
+      "name": "South Depot",
+      "location": "Okhla"
+    }
+  ],
+  "volunteers": [
+    {
+      "id": "VOL-01",
+      "lat": 28.664,
+      "lng": 77.219,
+      "name": "Kabir Joshi",
+      "contact": "kabir.joshi@example.com",
+      "capacity": 65,
+      "status": "Available"
+    },
+    {
+      "id": "VOL-02",
+      "lat": 28.55,
+      "lng": 77.265,
+      "name": "Diya Rao",
+      "contact": "diya.rao@example.com",
+      "capacity": 55,
+      "status": "Available"
+    },
+    {
+      "id": "VOL-03",
+      "lat": 28.649,
+      "lng": 77.19,
+      "name": "Rohan Sen",
+      "contact": "rohan.sen@example.com",
+      "capacity": 50,
+      "status": "Available"
+    },
+    {
+      "id": "VOL-04",
+      "lat": 28.602,
+      "lng": 77.237,
+      "name": "Isha Verma",
+      "contact": "isha.verma@example.com",
+      "capacity": 45,
+      "status": "Available"
+    },
+    {
+      "id": "VOL-05",
+      "lat": 28.692,
+      "lng": 77.24,
+      "name": "Aman Shah",
+      "contact": "aman.shah@example.com",
+      "capacity": 60,
+      "status": "Unavailable"
+    }
+  ],
+  "inventory": [
+    {
+      "id": "ST-00",
+      "warehouseId": "WH-01",
+      "category": "Blankets",
+      "onHand": 120,
+      "reserved": 0,
+      "delivered": 20,
+      "updatedAt": "2026-01-01T11:42:00.000Z"
+    },
+    {
+      "id": "ST-01",
+      "warehouseId": "WH-01",
+      "category": "Winter jackets",
+      "onHand": 49,
+      "reserved": 5,
+      "delivered": 0,
+      "updatedAt": "2026-01-01T11:42:00.000Z"
+    },
+    {
+      "id": "ST-02",
+      "warehouseId": "WH-01",
+      "category": "Children's jackets",
+      "onHand": 24,
+      "reserved": 0,
+      "delivered": 0,
+      "updatedAt": "2026-01-01T11:42:00.000Z"
+    },
+    {
+      "id": "ST-03",
+      "warehouseId": "WH-01",
+      "category": "Socks",
+      "onHand": 90,
+      "reserved": 0,
+      "delivered": 0,
+      "updatedAt": "2026-01-01T11:42:00.000Z"
+    },
+    {
+      "id": "ST-04",
+      "warehouseId": "WH-01",
+      "category": "Gloves",
+      "onHand": 60,
+      "reserved": 0,
+      "delivered": 0,
+      "updatedAt": "2026-01-01T11:42:00.000Z"
+    },
+    {
+      "id": "ST-05",
+      "warehouseId": "WH-01",
+      "category": "Thermal clothing",
+      "onHand": 45,
+      "reserved": 0,
+      "delivered": 0,
+      "updatedAt": "2026-01-01T11:42:00.000Z"
+    },
+    {
+      "id": "ST-10",
+      "warehouseId": "WH-02",
+      "category": "Blankets",
+      "onHand": 100,
+      "reserved": 0,
+      "delivered": 15,
+      "updatedAt": "2026-01-01T11:08:00.000Z"
+    },
+    {
+      "id": "ST-11",
+      "warehouseId": "WH-02",
+      "category": "Winter jackets",
+      "onHand": 55,
+      "reserved": 5,
+      "delivered": 0,
+      "updatedAt": "2026-01-01T11:08:00.000Z"
+    },
+    {
+      "id": "ST-12",
+      "warehouseId": "WH-02",
+      "category": "Children's jackets",
+      "onHand": 26,
+      "reserved": 0,
+      "delivered": 0,
+      "updatedAt": "2026-01-01T11:08:00.000Z"
+    },
+    {
+      "id": "ST-13",
+      "warehouseId": "WH-02",
+      "category": "Socks",
+      "onHand": 77,
+      "reserved": 0,
+      "delivered": 0,
+      "updatedAt": "2026-01-01T11:08:00.000Z"
+    },
+    {
+      "id": "ST-14",
+      "warehouseId": "WH-02",
+      "category": "Gloves",
+      "onHand": 62,
+      "reserved": 0,
+      "delivered": 0,
+      "updatedAt": "2026-01-01T11:08:00.000Z"
+    },
+    {
+      "id": "ST-20",
+      "warehouseId": "WH-03",
+      "category": "Blankets",
+      "onHand": 80,
+      "reserved": 0,
+      "delivered": 10,
+      "updatedAt": "2026-01-01T10:26:00.000Z"
+    },
+    {
+      "id": "ST-21",
+      "warehouseId": "WH-03",
+      "category": "Winter jackets",
+      "onHand": 38,
+      "reserved": 5,
+      "delivered": 0,
+      "updatedAt": "2026-01-01T10:26:00.000Z"
+    },
+    {
+      "id": "ST-22",
+      "warehouseId": "WH-03",
+      "category": "Children's jackets",
+      "onHand": 21,
+      "reserved": 0,
+      "delivered": 0,
+      "updatedAt": "2026-01-01T10:26:00.000Z"
+    },
+    {
+      "id": "ST-23",
+      "warehouseId": "WH-03",
+      "category": "Socks",
+      "onHand": 66,
+      "reserved": 0,
+      "delivered": 0,
+      "updatedAt": "2026-01-01T10:26:00.000Z"
+    },
+    {
+      "id": "ST-24",
+      "warehouseId": "WH-03",
+      "category": "Gloves",
+      "onHand": 30,
+      "reserved": 0,
+      "delivered": 0,
+      "updatedAt": "2026-01-01T10:26:00.000Z"
+    },
+    {
+      "id": "ST-25",
+      "warehouseId": "WH-03",
+      "category": "Thermal clothing",
+      "onHand": 24,
+      "reserved": 0,
+      "delivered": 0,
+      "updatedAt": "2026-01-01T10:26:00.000Z"
+    }
+  ],
+  "requests": [
+    {
+      "id": "REQ-108",
+      "shelterId": "SH-003",
+      "people": 120,
+      "existing": 50,
+      "items": [
+        {
+          "category": "Blankets",
+          "quantity": 70
+        }
+      ],
+      "urgency": "Critical",
+      "language": "Hindi",
+      "notes": "",
+      "status": "Open",
+      "createdAt": "2026-01-01T11:56:00.000Z"
+    },
+    {
+      "id": "REQ-107",
+      "shelterId": "SH-001",
+      "people": 105,
+      "existing": 40,
+      "items": [
+        {
+          "category": "Blankets",
+          "quantity": 65
+        },
+        {
+          "category": "Winter jackets",
+          "quantity": 11
+        }
+      ],
+      "urgency": "Critical",
+      "language": "English",
+      "notes": "",
+      "status": "Open",
+      "createdAt": "2026-01-01T11:52:00.000Z"
+    },
+    {
+      "id": "REQ-106",
+      "shelterId": "SH-002",
+      "people": 85,
+      "existing": 30,
+      "items": [
+        {
+          "category": "Blankets",
+          "quantity": 55
+        }
+      ],
+      "urgency": "Critical",
+      "language": "Telugu",
+      "notes": "",
+      "status": "Open",
+      "createdAt": "2026-01-01T11:35:00.000Z"
+    },
+    {
+      "id": "REQ-105",
+      "shelterId": "SH-007",
+      "people": 98,
+      "existing": 48,
+      "items": [
+        {
+          "category": "Blankets",
+          "quantity": 50
+        },
+        {
+          "category": "Winter jackets",
+          "quantity": 13
+        }
+      ],
+      "urgency": "High",
+      "language": "Hindi",
+      "notes": "",
+      "status": "Open",
+      "createdAt": "2026-01-01T11:21:00.000Z"
+    },
+    {
+      "id": "REQ-104",
+      "shelterId": "SH-004",
+      "people": 75,
+      "existing": 35,
+      "items": [
+        {
+          "category": "Blankets",
+          "quantity": 40
+        }
+      ],
+      "urgency": "Medium",
+      "language": "English",
+      "notes": "",
+      "status": "Open",
+      "createdAt": "2026-01-01T10:55:00.000Z"
+    },
+    {
+      "id": "REQ-103",
+      "shelterId": "SH-005",
+      "people": 80,
+      "existing": 35,
+      "items": [
+        {
+          "category": "Blankets",
+          "quantity": 45
+        },
+        {
+          "category": "Winter jackets",
+          "quantity": 15
+        }
+      ],
+      "urgency": "High",
+      "language": "Telugu",
+      "notes": "",
+      "status": "Open",
+      "createdAt": "2026-01-01T10:45:00.000Z"
+    },
+    {
+      "id": "REQ-102",
+      "shelterId": "SH-006",
+      "people": 60,
+      "existing": 25,
+      "items": [
+        {
+          "category": "Blankets",
+          "quantity": 35
+        }
+      ],
+      "urgency": "Medium",
+      "language": "Hindi",
+      "notes": "",
+      "status": "Open",
+      "createdAt": "2026-01-01T10:18:00.000Z"
+    },
+    {
+      "id": "REQ-101",
+      "shelterId": "SH-008",
+      "people": 70,
+      "existing": 40,
+      "items": [
+        {
+          "category": "Blankets",
+          "quantity": 30
+        },
+        {
+          "category": "Winter jackets",
+          "quantity": 17
+        }
+      ],
+      "urgency": "Low",
+      "language": "English",
+      "notes": "",
+      "status": "Open",
+      "createdAt": "2026-01-01T09:16:00.000Z"
+    }
+  ],
+  "allocations": [
+    {
+      "id": "AL-01",
+      "shelterId": "SH-001",
+      "inventoryId": "ST-00",
+      "quantity": 55,
+      "status": "Planned",
+      "updatedAt": "2026-01-01T11:58:00.000Z"
+    },
+    {
+      "id": "AL-02",
+      "shelterId": "SH-002",
+      "inventoryId": "ST-10",
+      "quantity": 50,
+      "status": "Planned",
+      "updatedAt": "2026-01-01T11:58:00.000Z"
+    },
+    {
+      "id": "AL-03",
+      "shelterId": "SH-003",
+      "inventoryId": "ST-20",
+      "quantity": 55,
+      "status": "Planned",
+      "updatedAt": "2026-01-01T11:58:00.000Z"
+    },
+    {
+      "id": "AL-04",
+      "shelterId": "SH-004",
+      "inventoryId": "ST-00",
+      "quantity": 25,
+      "status": "Planned",
+      "updatedAt": "2026-01-01T11:58:00.000Z"
+    },
+    {
+      "id": "AL-05",
+      "shelterId": "SH-005",
+      "inventoryId": "ST-10",
+      "quantity": 30,
+      "status": "Planned",
+      "updatedAt": "2026-01-01T11:58:00.000Z"
+    },
+    {
+      "id": "AL-06",
+      "shelterId": "SH-006",
+      "inventoryId": "ST-20",
+      "quantity": 25,
+      "status": "Planned",
+      "updatedAt": "2026-01-01T11:58:00.000Z"
+    },
+    {
+      "id": "AL-07",
+      "shelterId": "SH-007",
+      "inventoryId": "ST-00",
+      "quantity": 40,
+      "status": "Planned",
+      "updatedAt": "2026-01-01T11:58:00.000Z"
+    },
+    {
+      "id": "AL-08",
+      "shelterId": "SH-008",
+      "inventoryId": "ST-10",
+      "quantity": 20,
+      "status": "Planned",
+      "updatedAt": "2026-01-01T11:58:00.000Z"
+    },
+    {
+      "id": "AL-11",
+      "shelterId": "SH-008",
+      "inventoryId": "ST-00",
+      "quantity": 20,
+      "status": "Delivered",
+      "updatedAt": "2026-01-01T08:40:00.000Z"
+    },
+    {
+      "id": "AL-12",
+      "shelterId": "SH-004",
+      "inventoryId": "ST-10",
+      "quantity": 15,
+      "status": "Delivered",
+      "updatedAt": "2026-01-01T06:32:00.000Z"
+    },
+    {
+      "id": "AL-13",
+      "shelterId": "SH-006",
+      "inventoryId": "ST-20",
+      "quantity": 10,
+      "status": "Delivered",
+      "updatedAt": "2026-01-01T04:24:00.000Z"
+    }
+  ],
+  "deliveries": [
+    {
+      "id": "DL-01",
+      "allocationId": "AL-11",
+      "volunteerId": "VOL-01",
+      "status": "Delivered",
+      "updatedAt": "2026-01-01T08:40:00.000Z"
+    },
+    {
+      "id": "DL-02",
+      "allocationId": "AL-12",
+      "volunteerId": "VOL-02",
+      "status": "Delivered",
+      "updatedAt": "2026-01-01T06:32:00.000Z"
+    },
+    {
+      "id": "DL-03",
+      "allocationId": "AL-13",
+      "volunteerId": "VOL-03",
+      "status": "Delivered",
+      "updatedAt": "2026-01-01T04:24:00.000Z"
+    }
+  ],
+  "events": [
+    {
+      "id": "EV-1",
+      "type": "Request",
+      "message": "Asha Kiran Home requested 70 blankets",
+      "createdAt": "2026-01-01T11:56:00.000Z"
+    },
+    {
+      "id": "EV-2",
+      "type": "Request",
+      "message": "Yamuna Haven requested 65 blankets",
+      "createdAt": "2026-01-01T11:52:00.000Z"
+    },
+    {
+      "id": "EV-3",
+      "type": "Inventory",
+      "message": "North Depot · 40 blankets added",
+      "createdAt": "2026-01-01T11:42:00.000Z"
+    },
+    {
+      "id": "EV-4",
+      "type": "Request",
+      "message": "Umeed Shelter requested 55 blankets",
+      "createdAt": "2026-01-01T11:35:00.000Z"
+    },
+    {
+      "id": "EV-5",
+      "type": "Inventory",
+      "message": "Central Store · 20 winter jackets received",
+      "createdAt": "2026-01-01T11:08:00.000Z"
+    },
+    {
+      "id": "EV-6",
+      "type": "Inventory",
+      "message": "South Depot · 10 pairs of gloves added",
+      "createdAt": "2026-01-01T10:26:00.000Z"
+    },
+    {
+      "id": "EV-7",
+      "type": "Delivery",
+      "message": "Kabir Joshi delivered 20 blankets to Sukoon Shelter",
+      "createdAt": "2026-01-01T08:40:00.000Z"
+    }
+  ],
+  "forecasts": [
+    {
+      "id": "WX-0",
+      "temperature": 8,
+      "low": 4,
+      "high": 15,
+      "condition": "Hazy skies",
+      "risk": "High",
+      "date": "2026-01-01T12:00:00.000Z"
+    },
+    {
+      "id": "WX-1",
+      "temperature": 7,
+      "low": 3,
+      "high": 14,
+      "condition": "Fog",
+      "risk": "High",
+      "date": "2026-01-02T12:00:00.000Z"
+    },
+    {
+      "id": "WX-2",
+      "temperature": 10,
+      "low": 6,
+      "high": 17,
+      "condition": "Partly cloudy",
+      "risk": "Moderate",
+      "date": "2026-01-03T12:00:00.000Z"
+    }
+  ],
+  "settings": {
+    "organization": "Delhi Winter Relief",
+    "coordinator": "Ananya Sharma",
+    "language": "Auto Detect",
+    "alerts": true,
+    "activity": true
+  }
+}

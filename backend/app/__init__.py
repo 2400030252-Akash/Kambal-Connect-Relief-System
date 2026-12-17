@@ -1,0 +1,1 @@
+"""Kambal Connect service foundation."""
