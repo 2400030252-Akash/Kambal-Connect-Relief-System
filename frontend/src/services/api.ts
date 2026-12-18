@@ -222,3 +222,25 @@ export async function executeServer(command: Action, current: Snapshot) {
   }
 }
 export const hasServer = (s: State): s is Snapshot => 'revision' in s
+
+
+export async function extractRequest(message: string, language: string) {
+  const schema = z.object({
+    source: z.enum(['mock', 'bedrock']),
+    data: z.object({
+      people: z.number().int().min(0).max(1000000),
+      existing: z.number().int().min(0).max(1000000),
+      urgency: z.enum(priorities),
+      language: z.enum(['English', 'Hindi', 'Telugu']),
+      items: z.array(z.object({
+        category: z.enum(categories),
+        quantity: z.number().int().min(1).max(1000000),
+      })).min(1).max(6),
+    }),
+  })
+  return schema.parse(
+    await request('/requests/extract', 'POST', {
+      message, language,
+    })
+  )
+}

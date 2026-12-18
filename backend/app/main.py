@@ -30,7 +30,10 @@ app.add_middleware(
     allow_headers=["Content-Type", "If-Match", "X-Demo-Role"],
 )
 app.include_router(router)
+from app.routes.extraction import router as extraction
+
 app.include_router(operations)
+app.include_router(extraction)
 
 
 @app.exception_handler(HTTPException)

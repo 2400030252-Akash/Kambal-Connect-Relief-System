@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, useRef, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   AudioLines,
@@ -23,6 +23,7 @@ import {
   MAX,
 } from '../types/domain'
 import { extract, samples } from '../services/request'
+import { extractRequest, offline } from '../services/api'
 
 type Language = Settings['language']
 type Item = ReliefRequest['items'][number]
@@ -33,20 +34,57 @@ export default function Intake() {
   const [message, setMessage] = useState('')
   const [language, setLanguage] = useState<Language>(s.settings.language)
   const [audio, setAudio] = useState('')
-  const [preview, setPreview] = useState<ReturnType<typeof extract>>()
+  const [preview, setPreview] = useState<
+    Pick<ReliefRequest, 'people' | 'existing' | 'urgency' | 'language' | 'items'> | null
+  >()
+  const [extracting, setExtracting] = useState(false)
+  const [extractionStatus, setExtractionStatus] = useState('')
+  const extractionVersion = useRef(0)
   const [id, setId] = useState(params.get('shelter') ?? '')
   const h = s.shelters.find((h) => h.id === id)
   const [items, setItems] = useState<Item[]>([])
   const [checked, setChecked] = useState(false)
   function reset() {
+    extractionVersion.current += 1
+    setExtracting(false)
+    setExtractionStatus('')
     setPreview(undefined)
     setChecked(false)
   }
-  function review() {
-    const result = extract(message, language)
-    setPreview(result)
-    setItems(result?.items ?? [{ category: 'Blankets', quantity: 1 }])
-    setChecked(false)
+  async function review() {
+    reset()
+    const version = extractionVersion.current
+    const sample = extract(message, language)
+
+    if (sample || offline) {
+      setPreview(sample)
+      setItems(sample?.items ?? [{ category: 'Blankets', quantity: 1 }])
+      setExtractionStatus(sample ? 'Local sample extraction' : 'Manual entry required')
+      return
+    }
+
+    setExtracting(true)
+    try {
+      const result = await extractRequest(message, language)
+      if (version !== extractionVersion.current) return
+      setPreview(result.data)
+      setItems(result.data.items)
+      setExtractionStatus(
+        result.source === 'mock'
+          ? 'Simulated AWS response — not live AI'
+          : 'Amazon Bedrock extraction — review before saving'
+      )
+    } catch (error) {
+      if (version !== extractionVersion.current) return
+      setExtractionStatus(
+        (error instanceof Error ? error.message : 'Extraction failed') +
+        ' Enter details manually.'
+      )
+      setPreview(null)
+      setItems([{ category: 'Blankets', quantity: 1 }])
+    } finally {
+      if (version === extractionVersion.current) setExtracting(false)
+    }
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -78,7 +116,8 @@ export default function Intake() {
         title="AI Request Intake"
         subtitle="Review a shelter’s latest supply needs before saving."
       />
-      <Note>Demo extraction — Amazon Bedrock integration planned for Phase 3.</Note>
+      <Note>Local samples remain available. New messages use the configured extraction service.</Note>
+      {extractionStatus && <p role="status">{extractionStatus}</p>}
       <div className="split items-start">
         <Panel title="Request message" icon={MessageSquareText}>
           <div className="pad space-y-5">
@@ -148,13 +187,14 @@ export default function Intake() {
               <small role="status">{audio} Transcription is not connected yet.</small>
             </div>
             <div className="actions">
-              <button className="btn primary" disabled={!message.trim()} onClick={review}>
+              <button className="btn primary" disabled={!message.trim() || extracting} onClick={review}>
                 <Sparkles />
-                Extract request
+                {extracting ? 'Extracting…' : 'Extract request'}
               </button>
               <button
                 className="btn"
                 onClick={() => {
+                  reset()
                   setPreview(null)
                   setItems([{ category: 'Blankets', quantity: 1 }])
                   setChecked(false)
@@ -189,7 +229,7 @@ export default function Intake() {
             >
               {!preview && (
                 <small className="wide">
-                  Manual entry · Only the three sample messages support demo extraction.
+                  Manual entry · Verify all quantities before submitting.
                 </small>
               )}
               <Field label="Shelter name" wide>
