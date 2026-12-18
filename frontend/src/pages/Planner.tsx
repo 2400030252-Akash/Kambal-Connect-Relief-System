@@ -86,7 +86,7 @@ function Detail({ plan, a, close }: { plan: Plan; a: Allocation; close: () => vo
             ? {
                 quantity: Number(f.get('quantity')),
                 inventoryId: String(f.get('inventory')),
-                priority: priority || undefined,
+                priority: priority || null,
                 ...(volunteerId || a.pinned ? { volunteerId } : {}),
               }
             : {}),
@@ -123,8 +123,10 @@ function Detail({ plan, a, close }: { plan: Plan; a: Allocation; close: () => vo
           <h3>Why this delivery</h3>
           <p>
             {source.name} had {a.sourceFree} free units at selection. This trip covers {a.quantity}{' '}
-            of {r.quantity} requested units. The planner weighs shortage and vulnerability first,
-            then fulfillment, distance and trip count.
+            of {r.quantity} requested units. The shelter scored {plan.scores[h.id].score} out of
+            100, including {plan.scores[h.id].points.vulnerability?.toFixed(1) ?? 'unknown'} points
+            for vulnerable residents. The solver rewards more units at higher-scoring shelters
+            before minimizing travel and trip count.
           </p>
           <div className="subtitle">
             <MapPin size={14} />
@@ -428,8 +430,31 @@ export default function Planner() {
               <p>All requested units in this plan are covered.</p>
             )}
             <small>
-              Partial fulfillment can result from available stock, volunteer capacity and the
-              five-trip limit. Reservations in other plans are excluded.
+              {plan.freeByItem && (
+                <>
+                  At generation, {plan.eligibleCount} eligible volunteers could make up to{' '}
+                  {plan.tripLimit} trips.{' '}
+                  {count > 0 && (
+                    <>
+                      Free blankets across all depots · {plan.freeByItem.Blankets ?? 0}.{' '}
+                      {count > (plan.freeByItem.Blankets ?? 0) && (
+                        <>
+                          Stock alone left at least {count - (plan.freeByItem.Blankets ?? 0)}{' '}
+                          requests for blankets unmet.{' '}
+                        </>
+                      )}
+                    </>
+                  )}
+                  {plan.eligibleCount === 0 && 'No volunteer was available to carry supplies. '}
+                  {count > allocated &&
+                    (plan.freeByItem.Blankets ?? 0) > allocated &&
+                    plan.eligibleCount !== 0 &&
+                    (plan.modified
+                      ? 'Review changes to the original plan. '
+                      : 'Trip and capacity limits apply across all items. ')}
+                </>
+              )}
+              Reservations in other plans are excluded.
             </small>
           </div>
         </Panel>

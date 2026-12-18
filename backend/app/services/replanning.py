@@ -193,7 +193,7 @@ def change_delivery(s, delivery_id, action, volunteer_id=None, review=None):
             require(v["id"] == volunteer_id, "The assigned volunteer has changed.")
         if review:
             require(d["status"] == "Review required", "No pending custody review.")
-            event(
+            review_event = event(
                 s,
                 "CustodyReviewed",
                 "Delivery",
@@ -207,13 +207,17 @@ def change_delivery(s, delivery_id, action, volunteer_id=None, review=None):
         else:
             require(d["status"] != "Review required", "Verify custody before proceeding.")
         if action == "cancel":
-            cause = event(
-                s,
-                "VolunteerCancelled",
-                "Delivery",
-                f"{v['name']} cancelled the trip to {h['name']}",
-                deliveryId=d["id"],
-                volunteerId=v["id"],
+            cause = (
+                review_event
+                if review
+                else event(
+                    s,
+                    "VolunteerCancelled",
+                    "Delivery",
+                    f"{v['name']} cancelled the trip to {h['name']}",
+                    deliveryId=d["id"],
+                    volunteerId=v["id"],
+                )
             )
             result = reassign(s, cause, a, d, v["id"], v["status"] == "Unavailable")
             finish(s, plan)

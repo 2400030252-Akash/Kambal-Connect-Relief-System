@@ -431,6 +431,25 @@ async def test_custody_return_reassigns_without_deduction(client, store):
     r = await client.post(path + "review", json={"action": "returned", "reason": "Depot receipt"})
     assert r.json()["result"] == "Reassigned"
     assert store.read()["inventory"] == before
+    assert sum(e.get("name") == "VolunteerCancelled" for e in store.read()["events"]) == 1
+
+
+async def test_revision_keeps_delivery_credit(client, store):
+    plan = await confirmed(client)
+    a = next(row for row in plan["allocations"] if row["category"] == "Winter jackets")
+    path = f"deliveries/{a['id']}/"
+    await client.post(path + "claim", json={"volunteerId": a["suggestedId"]})
+    await client.post(path + "complete")
+    s = store.read()
+    request = next(r for r in s["requests"] if r["shelterId"] == a["shelterId"])
+    initial = (await client.get("analytics")).json()
+    response = await client.patch(
+        "requests/" + request["id"], json={"people": request["people"] + 1}
+    )
+    assert response.status_code == 200, response.text
+    final = (await client.get("analytics")).json()
+    assert final["demand"] == initial["demand"] + 1
+    assert final["byCategory"][1]["demand"] == initial["byCategory"][1]["demand"]
 
 
 async def test_warehouse_override_and_cancel_proposal(client, store):

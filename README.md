@@ -2,87 +2,88 @@
 
 **Right Supplies. Right People. Right Time.**
 
-Winter relief coordinators need to match shelters with warehouse stock and volunteer capacity. Kambal Connect brings incoming requests, stock counts, delivery assignments and impact reporting into one dashboard for an AWS Winter Hackathon demonstration.
+Kambal Connect helps a winter relief coordinator turn shelter requests into warehouse reservations and volunteer deliveries. The Phase 2 demo uses a fictional Delhi network. Eight shelters need **390 blankets** and three depots have **300 available**, leaving a projected shortage of **90**. Four of five registered volunteers are initially available.
 
-Phase 1 uses a fictional Delhi network. Eight shelters need 390 more blankets. Three warehouses have 300 available, leaving a gap of 90. Five volunteers are registered and three shelters have critical shortages. All names, locations, contacts, weather and activity records are synthetic.
+[Two-minute demo](#two-minute-demo) · [How allocation works](docs/ALLOCATION_ENGINE.md) · [Phase 2 handoff and API](docs/PHASE_2_HANDOFF.md) · [Phase 1 archive](docs/PHASE_1_HANDOFF.md)
 
-[Desktop dashboard](docs/command-center-desktop.png) · [Phone dashboard with fallback map](docs/command-center-mobile.png)
+![Smart Allocation showing a calculated draft](docs/phase-2-draft.png)
 
 ## Run locally
 
-Tested with Node.js 24, npm 11, Python 3.11 and Chrome on Windows. The commands below use PowerShell from the `kambal-connect` directory. Use a separate terminal for each service. If dependencies are already installed, skip the installation lines.
+Use two PowerShell terminals in the project directory. The tested environment uses Python 3.11, Node.js 24, npm 11 and Chrome on Windows. Skip installation steps when dependencies are already installed.
 
-### Frontend
+### 1. Start the API
 
-```powershell
-Set-Location frontend
-npm ci
-npm run dev
-```
-
-Open [Command Center](http://127.0.0.1:5174/). Vite uses port 5174. Stick to the same browser and origin to retain local edits. The UI runs independently of the API in Phase 1.
-
-### Backend
-
-```powershell
+~~~powershell
 Set-Location backend
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
+~~~
 
-[GET /health](http://127.0.0.1:8000/health) reports process liveness. [OpenAPI documentation](http://127.0.0.1:8000/docs) is available locally. On macOS and Linux, use `python3` to create the environment and `.venv/bin/python` for subsequent commands.
+Startup creates the SQLite schema and seeds an empty database. Restarting preserves saved data. To initialize the schema and load the fixture separately, use these optional commands from `backend`.
 
-### Environment
+~~~powershell
+.\.venv\Scripts\python.exe -m app.db init
+.\.venv\Scripts\python.exe -m app.db seed
+~~~
 
-The defaults work without a configuration file. To override them, copy [.env.example](.env.example) to `.env` at the project root. The backend reads `KAMBAL_ENVIRONMENT`, `KAMBAL_ALLOWED_ORIGINS` (a JSON array of exact local origins) and `KAMBAL_AWS_REGION`. No credentials or AWS resources are required. Keep actual environment files out of source control.
+[API health](http://127.0.0.1:8000/health) · [OpenAPI explorer](http://127.0.0.1:8000/docs) · [Dashboard data](http://127.0.0.1:8000/api/dashboard)
 
-## Demo walkthrough
+### 2. Start the dashboard
 
-1. Open **Command Center** and select the Yamuna Haven marker. Review its 65-blanket shortage, then open shelter details. The layers button switches between OpenStreetMap and a local schematic.
-2. Open **AI Request Intake**, choose the English, Hindi or Telugu sample and extract it. Select Yamuna Haven, review the 60 people and 25 existing blankets, then confirm. Its shortage becomes 35 and network demand falls to 360. Unsupported text can be entered manually.
-3. Use **Shelter Network** to add or edit a shelter, inspect request history, and switch between cards and a table. Use **Inventory Hub** to add warehouse supplies or replace stock totals. Check the transaction history.
-4. Open **Settings** and reset the demo to restore the initial numbers. This also resets preferences. Check the integration panel.
-5. Review the example plan in **Smart Allocation**. Open Details to see the rationale and adjust a planned quantity.
-6. In **Volunteer Operations**, claim an assignment, cancel it and claim again. Start transit and mark it delivered. Compare the available warehouse stock and shelter need with **Impact Analytics**. Only completed deliveries increase coverage.
-7. Check the synthetic three-day outlook in **Weather Intelligence**. Use Ctrl+K to find a record and refresh to check persistence.
+~~~powershell
+Set-Location frontend
+npm ci
+npm run dev
+~~~
 
-## Implementation
+Open [Command Center](http://127.0.0.1:5174/). The **SQLite demo** badge identifies the connected app. An API outage offers a retry. Browser storage keeps UI preferences. The historical Phase 1 browser-only demo has a separate, explicit `npm run dev:offline` mode on port 5175.
 
-| Directory | Contents |
+### Configuration
+
+No credentials are required. For custom backend settings copy [.env.example](.env.example) to `.env` at the project root. `KAMBAL_DATABASE` defaults to `backend/kambal.sqlite3`. `KAMBAL_ALLOWED_ORIGINS` is a JSON array of allowed frontend origins. Set `VITE_API_URL` in the frontend shell before starting Vite to change the API origin, omitting `/api`. On Linux or macOS, use `python3` to create the environment and `.venv/bin/python` for subsequent commands.
+
+## Two-minute demo
+
+1. **Command Center** shows 390 needed, 300 available and a 90-blanket gap. To start fresh, use **Settings → Reset demo data → Confirm reset**. This replaces all operational records in the selected demo database for every connected browser.
+2. **Smart Allocation → Generate allocation plan** calculates actual quantities. Inspect **Details** for the score, depot stock, straight-line distances and volunteer capacity. Close the panel and select **Confirm plan**. Reservations increase by 300 blankets. Completed coverage stays at 45 from past receipts.
+3. Select **Open deliveries**. Choose a **blanket** trip with at least two eligible volunteers, such as the five-blanket Asha Kiran Home trip. Select **Claim delivery → Confirm claim**.
+4. Before starting the trip, select **Simulate Volunteer Cancellation**. Read the original volunteer, replacement and reason in the replanning banner. The reservation stays with the trip.
+5. Select **Start delivery → Mark delivered**. Inspect **Inventory Hub** and **Impact Analytics**. A five-blanket delivery changes completed coverage from 45 to 50, demand from 390 to 385 and blanket reservations from 300 to 295. Refresh to verify persistence.
+
+To include intake, select **AI Request Intake → English → Extract request** before generating, choose **Muskaan Centre**, review, acknowledge and submit. For a separate exception demo, claim a 65-blanket trip with only one eligible driver and cancel before pickup. The dashboard flags it for reassignment. An in-transit cancellation requires a coordinator to verify delivery or return.
+
+[Score explanation](docs/phase-2-explanation.png) · [Reassignment](docs/phase-2-replacement.png) · [Mobile draft](docs/phase-2-phone.png)
+
+## Project layout
+
+| Location | Responsibility |
 | --- | --- |
-| `frontend/src` | React, TypeScript, Vite, Tailwind CSS, React Router, Lucide, React Leaflet, Recharts, TanStack Query, Zod, pages and local services |
-| `frontend/src/data/scenario.json` | Single shared scenario used by both test suites |
-| `frontend/public` | Original logo, Delhi illustrations and fallback map |
-| `frontend/tests` | Chrome workflow and responsive layout tests |
-| `backend/app` | FastAPI, Pydantic, CORS, configuration, error handlers, repository contracts and a lazy Boto3 client factory |
-| `backend/tests` | Pytest API and data contract tests |
-| `infrastructure` | Reserved for future cloud definitions |
-| `docs` | [Phase 1 handoff](docs/PHASE_1_HANDOFF.md) |
+| `frontend/src` | Nine React and TypeScript pages, typed API calls, TanStack Query, maps, forms and charts |
+| `frontend/src/data/scenario.json` | Shared synthetic input for seeding, tests and the offline preview |
+| `backend/app/repositories` | SQLite transaction and repository boundaries |
+| `backend/app/routes` and `backend/app/models` | FastAPI endpoints and Pydantic validation |
+| `backend/app/services` | Scoring, OR-Tools optimization, plan lifecycle, inventory, reassignment, metrics and integration interfaces |
+| `backend/tests` and `frontend/tests` | API, concurrency, restart, browser and responsive-layout checks |
 
 ## Verification
 
-From `frontend` run the following commands. Playwright uses installed Chrome by default and starts the development server if needed. For Edge, set `$env:BROWSER_CHANNEL='msedge'` before running the browser suite.
+From `backend` run the Python suite. The restart test launches a temporary API process twice.
 
-```powershell
-npm run typecheck
+~~~powershell
+.\.venv\Scripts\python.exe -m pytest -q
+~~~
+
+From `frontend` run the unit, build and browser checks. The build includes `tsc --noEmit`. Playwright uses installed Chrome by default. Set `$env:BROWSER_CHANNEL='msedge'` to use Edge. The connected suite uses its own temporary SQLite file, port 8014 for FastAPI and port 5184 for Vite. The offline regression suite uses port 5175.
+
+~~~powershell
 npm test
 npm run build
 npm run test:e2e
-```
+npm run test:live
+~~~
 
-From `backend` run the following command.
+## Demo limits
 
-```powershell
-.\.venv\Scripts\python.exe -m pytest -q
-```
-
-## Boundaries and next phases
-
-Use fictional records only. The browser stores a versioned snapshot in localStorage. This demo has no authentication, shared database or distributed claim protection. OpenStreetMap tiles require internet access. The local schematic is approximate and unsuitable for navigation.
-
-Extraction recognizes the three supplied messages deterministically. Audio is validated locally, with no upload or transcription. Planning uses editable example blanket assignments. Weather is synthetic. No AI inference, automatic reassignment, cloud writes or real-world dispatch occurs.
-
-- **Phase 2** adds backend persistence, allocation, atomic claims and automatic replanning.
-- **Phase 3** connects AWS services, Bedrock multilingual intake and weather automation.
-- **Phase 4** covers deployment, expanded tests and demonstration preparation.
+Keep the services on localhost and use fictional data. The coordinator header simulates a role and provides no identity verification. Priority is a decision aid based on synthetic weather and configurable assumptions. Distances are straight-line estimates. OpenStreetMap tiles need internet access and the app also includes a schematic. Intake handles the three sample messages with local rules and supports manual entry. Audio validation is local. No cloud resources were provisioned. Live extraction, transcription, weather, notifications and AWS persistence remain future work.

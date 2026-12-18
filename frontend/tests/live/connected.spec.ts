@@ -32,6 +32,8 @@ test('Coordinator journey with live SQLite persistence', async ({ page, request 
   await click(page, 'Details')
   await expect(page.getByRole('dialog')).toContainText('Calculated priority')
   await expect(page.getByRole('dialog')).toContainText('straight-line')
+  await page.locator('.toast').waitFor({ state: 'hidden', timeout: 10000 })
+  await page.screenshot({ path: info.outputPath('explanation.png') })
   await click(page, 'Close')
   await page.screenshot({ path: info.outputPath('draft.png') })
   await click(page, 'Confirm plan')
@@ -60,6 +62,7 @@ test('Coordinator journey with live SQLite persistence', async ({ page, request 
   const changed = (await jobs()).find((d) => d.id === first.id)!
   expect(changed.status).toBe('Assigned')
   expect(changed.volunteerId).not.toBe(first.volunteerId)
+  await page.locator('.toast').waitFor({ state: 'hidden', timeout: 10000 })
   await page.screenshot({ path: info.outputPath('replacement.png') })
   await click(page, 'Start delivery')
   await expect(page.locator('.trip')).toContainText('In Transit')
@@ -126,15 +129,66 @@ test('Mobile plan, coordinator override and delivery queue', async ({ page }, in
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/allocation')
   await click(page, 'Generate allocation plan')
+  await expect(page.getByRole('button', { name: 'Confirm plan' })).toBeEnabled({ timeout: 20000 })
+  await expect(page.locator('.plan-totals strong').nth(1)).toHaveText('300', { timeout: 20000 })
+  await page.locator('.toast').waitFor({ state: 'hidden', timeout: 10000 })
+  await page.screenshot({ path: info.outputPath('phone.png') })
   await click(page, 'Details')
   await page.getByLabel('Allocation quantity').fill('1')
   await page.getByLabel('Reason for override').fill('Vehicle changed')
   await click(page, 'Save override')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByText('Coordinator override').first()).toBeVisible()
-  await page.screenshot({ path: info.outputPath('phone.png') })
   await click(page, 'Confirm plan')
   await page.getByRole('link', { name: 'Open deliveries' }).click()
   await expect(page.getByRole('button', { name: 'Claim delivery' }).first()).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+async function claimBlankets(page: Page, candidates: RegExp) {
+  await go(page, 'Smart Allocation')
+  await click(page, 'Generate allocation plan')
+  await click(page, 'Confirm plan')
+  await page.getByRole('link', { name: 'Open deliveries' }).click()
+  await page
+    .locator('tbody tr')
+    .filter({ hasText: candidates })
+    .filter({ hasText: 'Blankets' })
+    .first()
+    .getByRole('button', { name: 'Claim delivery' })
+    .click()
+  await click(page, 'Confirm claim')
+  await expect(page.locator('.trip')).toHaveCount(1)
+}
+test('Cancellation without a replacement raises an alert and protects stock', async ({
+  page,
+  request,
+}) => {
+  await claimBlankets(page, /1 eligible/)
+  await click(page, 'Simulate Volunteer Cancellation')
+  await expect(page.getByText('Last replanning event · Awaiting reassignment')).toBeVisible()
+  await expect(page.locator('.trip')).toHaveCount(0)
+  expect((await (await request.get(base + '/dashboard')).json()).blanketReserved).toBe(300)
+  await go(page, 'Command Center')
+  await expect(
+    page.locator('.warning').filter({ hasText: 'Coordinator review needed' }),
+  ).toBeVisible()
+})
+test('In-transit cancellation waits for a verified return before reassignment', async ({
+  page,
+  request,
+}) => {
+  await claimBlankets(page, /[234] eligible/)
+  const inventory = async () => (await request.get(base + '/inventory')).json()
+  const before = await inventory()
+  await click(page, 'Start delivery')
+  await click(page, 'Cancel for review')
+  await expect(page.locator('.trip')).toContainText('Review required')
+  await click(page, 'Review custody')
+  await page.locator('select[name=outcome]').selectOption('returned')
+  await page.locator('textarea[name=reason]').fill('Depot receipt')
+  await click(page, 'Record decision')
+  await expect(page.getByText('Last replanning event · Reassigned')).toBeVisible()
+  await expect(page.getByText(/Return verified by coordinator/)).toBeVisible()
+  expect(await inventory()).toEqual(before)
+  expect((await (await request.get(base + '/dashboard')).json()).demand).toBe(390)
 })

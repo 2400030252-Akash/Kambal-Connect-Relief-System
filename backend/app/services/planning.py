@@ -49,12 +49,21 @@ def generate(s, options):
     needs = {k: n for k, n in needs.items() if not options.categories or k[1] in options.categories}
     plan_id = uid("PL")
     rows, message = solve(s, needs, breakdown, plan_id)
+    # Save the actual supply and fleet constraints at solve time so explanations
+    # remain accurate after subsequent receipts, reservations and deliveries.
+    free_by_item = Counter()
+    for item in s["inventory"]:
+        free_by_item[item["category"]] += item["onHand"] - item["reserved"]
+    eligible = [v for v in s["volunteers"] if v["status"] in READY]
     plan = {
         "id": plan_id,
         "createdAt": at,
         "status": "Draft",
         "scores": breakdown,
         "weights": options.weights.model_dump(),
+        "freeByItem": dict(free_by_item),
+        "eligibleCount": len(eligible),
+        "tripLimit": MAX_TRIPS * len(eligible),
         "needs": [
             {"shelterId": h, "category": cat, "quantity": n} for (h, cat), n in needs.items()
         ],
@@ -128,10 +137,13 @@ def override(s, plan, change):
             a["pinned"] = bool(change.volunteer_id)
             if change.volunteer_id:
                 a["suggestedId"] = change.volunteer_id
-        if change.priority:
+        if "priority" in change.model_fields_set:
             for other in plan_rows(s, plan):
                 if other["shelterId"] == a["shelterId"]:
-                    other["priorityOverride"] = change.priority
+                    if change.priority:
+                        other["priorityOverride"] = change.priority
+                    else:
+                        other.pop("priorityOverride", None)
         require(a != before, "Change at least one proposed value.", 422)
         a["reason"] = "Coordinator revised this proposal. " + rationale(
             s, a, find(s["volunteers"], a["suggestedId"])

@@ -103,7 +103,9 @@ export default function Dispatch() {
             <small>
               {result.trigger === 'VolunteerCancelled'
                 ? 'Volunteer cancelled'
-                : 'Volunteer availability changed'}{' '}
+                : result.trigger === 'CustodyReviewed'
+                  ? 'Return verified by coordinator'
+                  : 'Volunteer availability changed'}{' '}
               · {stamp(result.createdAt)}
             </small>
           </div>

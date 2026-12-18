@@ -1,7 +1,7 @@
 """Validated writes for the existing coordinator forms."""
 
 from app.models import ReliefRequest, Shelter
-from app.services.core import HELD, event, find, now, require, transaction, uid
+from app.services.core import HELD, demand, event, find, now, require, transaction, uid
 from app.services.replanning import preview_changes, reconcile
 
 
@@ -73,6 +73,18 @@ def save_request(s, body, key=None):
             old.update(data)
             event(s, "ReliefRequestUpdated", "Request", "Request details revised", requestId=key)
             return old
+        # A partial revision must not restore the original pre-delivery counts.
+        shelter = find(s["shelters"], old["shelterId"])
+        data.setdefault("people", shelter["residents"])
+        data.setdefault("existing", shelter["blankets"])
+        if "items" not in data:
+            outstanding = demand(s)
+            outstanding[shelter["id"], "Blankets"] = max(0, data["people"] - data["existing"])
+            data["items"] = [
+                {"category": category, "quantity": quantity}
+                for (hid, category), quantity in outstanding.items()
+                if hid == shelter["id"] and quantity > 0
+            ]
         data = {**old, **data}
         data.pop("received", None)
     h = find(s["shelters"], data["shelterId"])

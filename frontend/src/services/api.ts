@@ -34,6 +34,9 @@ const planSchema = z.object({
   status: z.enum(['Draft', 'Confirmed', 'In Progress', 'Completed', 'Cancelled']),
   createdAt: z.string(),
   modified: z.boolean().optional(),
+  freeByItem: z.record(z.string(), z.number()).optional(),
+  eligibleCount: z.number().optional(),
+  tripLimit: z.number().optional(),
   scores,
   solver: z.string(),
   weights: factorSchema,
@@ -118,7 +121,7 @@ export type LiveCommand =
       quantity?: number
       inventoryId?: string
       volunteerId?: string | null
-      priority?: Priority
+      priority?: Priority | null
       cancel?: boolean
       reason: string
     }
