@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Protocol
 
 from app.services.core import now, require, validate
+from app.services.outbox import OUTBOX_SCHEMA, enqueue_new_events
 
 SOURCE = Path(__file__).resolve().parents[3] / "frontend/src/data/scenario.json"
 COLLECTIONS = (
@@ -78,7 +79,7 @@ class SQLiteStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self.connect()) as c:
             c.execute("PRAGMA journal_mode=WAL")
-            c.executescript(SCHEMA)
+            c.executescript(SCHEMA + OUTBOX_SCHEMA)
             c.execute("BEGIN IMMEDIATE")
             if populate and not c.execute("SELECT 1 FROM metadata").fetchone():
                 self.save(c, seed(), {})
@@ -151,6 +152,7 @@ class SQLiteStore:
                 yield s
                 # An idempotent retry of confirmation need not even advance the revision.
                 self.save(c, s, old, metadata)
+                enqueue_new_events(c, s["events"], old)
                 c.commit()
             except BaseException:
                 c.rollback()
