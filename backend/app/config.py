@@ -18,6 +18,8 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5173",
     ]
     aws_region: str = "ap-south-1"
+    extraction_mode: Literal["disabled", "mock", "bedrock"] = "disabled"
+    bedrock_model_id: str = ""
     database: Path = Path(__file__).resolve().parents[1] / "kambal.sqlite3"
 
 
