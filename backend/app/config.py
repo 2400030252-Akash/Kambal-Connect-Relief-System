@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     severe_threshold: float = 5
     forecast_minutes: int = 60
     allow_reset: bool = False
+    # Legacy local-only extraction route (/api/requests/extract); disabled by default.
+    extraction_mode: Literal["disabled", "mock", "bedrock"] = "disabled"
+    bedrock_model_id: str = ""
     database: Path = Path(__file__).resolve().parents[1] / "kambal.sqlite3"
 
 

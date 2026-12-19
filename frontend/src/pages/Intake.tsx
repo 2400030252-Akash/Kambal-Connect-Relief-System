@@ -1,7 +1,7 @@
 import { Voice } from '../components/Voice'
 import { request } from '../services/api'
 import { z } from 'zod'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   AudioLines,
@@ -64,12 +64,15 @@ export default function Intake() {
   const [result, setResult] = useState<z.infer<typeof extraction>>()
   const [loading, setLoading] = useState(false)
   const [issue, setIssue] = useState('')
+  const extractionVersion = useRef(0)
   const enabled = live && live.integrations['Amazon Bedrock'] !== 'Disabled'
   const [id, setId] = useState(params.get('shelter') ?? '')
   const h = s.shelters.find((h) => h.id === id)
   const [items, setItems] = useState<Item[]>([])
   const [checked, setChecked] = useState(false)
   function reset() {
+    extractionVersion.current += 1
+    setLoading(false)
     setIssue('')
     setResult(undefined)
     setPreview(undefined)
@@ -77,9 +80,11 @@ export default function Intake() {
   }
   async function bedrock() {
     reset()
+    const version = extractionVersion.current
     setLoading(true)
     try {
       const data = extraction.parse(await request('/ai/extract', 'POST', { message, language }))
+      if (version !== extractionVersion.current) return
       const form = data.form
       setId(s.shelters.find((h) => h.name === form.shelterName)?.id ?? '')
       setResult(data)
@@ -91,9 +96,10 @@ export default function Intake() {
         urgency: form.urgency ?? undefined,
       })
     } catch (e) {
+      if (version !== extractionVersion.current) return
       setIssue(e instanceof Error ? e.message : 'Extraction unavailable. Enter manually.')
     } finally {
-      setLoading(false)
+      if (version === extractionVersion.current) setLoading(false)
     }
   }
   function review() {
@@ -315,7 +321,7 @@ export default function Intake() {
               )}
               {!preview && (
                 <small className="wide">
-                  Manual entry · Only the three sample messages support demo extraction.
+                  Manual entry · Verify all quantities before submitting.
                 </small>
               )}
               <Field label="Shelter name" wide>

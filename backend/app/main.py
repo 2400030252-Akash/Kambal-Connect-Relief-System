@@ -15,6 +15,7 @@ from starlette.exceptions import HTTPException
 
 from app.config import settings
 from app.repositories.dynamo import DynamoStore
+from app.routes.extraction import router as extraction
 from app.routes.health import router
 from app.routes.integrations import router as integrations
 from app.routes.operations import router as operations
@@ -39,6 +40,7 @@ app.add_middleware(
 )
 app.include_router(router)
 app.include_router(operations)
+app.include_router(extraction)
 app.include_router(integrations)
 
 
