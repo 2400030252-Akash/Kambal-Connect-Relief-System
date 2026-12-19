@@ -11,6 +11,8 @@ from app.services.core import now, require, validate
 from app.services.outbox import OUTBOX_SCHEMA, enqueue_new_events
 
 SOURCE = Path(__file__).resolve().parents[3] / "frontend/src/data/scenario.json"
+if not SOURCE.is_file():
+    SOURCE = Path(__file__).resolve().parents[1] / "scenario.json"
 COLLECTIONS = (
     "shelters",
     "warehouses",

@@ -33,6 +33,8 @@ class StockChange(Record):
 
 
 class RequestInput(Record):
+    original_message: str | None = Field(default=None, max_length=1000)
+    confirmed: StrictBool | None = None
     shelter_id: Name
     location: Name | None = None
     people: Count

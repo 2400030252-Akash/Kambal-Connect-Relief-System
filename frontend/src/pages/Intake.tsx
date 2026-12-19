@@ -1,4 +1,7 @@
-import { useState, useRef, type FormEvent } from 'react'
+import { Voice } from '../components/Voice'
+import { request } from '../services/api'
+import { z } from 'zod'
+import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   AudioLines,
@@ -23,68 +26,88 @@ import {
   MAX,
 } from '../types/domain'
 import { extract, samples } from '../services/request'
-import { extractRequest, offline } from '../services/api'
 
+const extraction = z.object({
+  model: z.string(),
+  usage: z.object({ inputTokens: z.number().optional(), outputTokens: z.number().optional() }),
+  original: z.string(),
+  missingFields: z.array(z.string()),
+  requiresConfirmation: z.literal(true),
+  form: z.object({
+    shelterName: z.string().nullable(),
+    location: z.string().nullable(),
+    people: z.number().int().nonnegative().nullable(),
+    existing: z.number().int().nonnegative().nullable(),
+    notes: z.string().nullable(),
+    urgency: z.enum(priorities).nullable(),
+    language: z.enum(languages),
+    items: z.array(
+      z.object({ category: z.enum(categories), quantity: z.number().int().positive() }),
+    ),
+  }),
+})
 type Language = Settings['language']
 type Item = ReliefRequest['items'][number]
 export default function Intake() {
-  const { s, send } = useDemo()
+  const { s, send, live } = useDemo()
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const [message, setMessage] = useState('')
   const [language, setLanguage] = useState<Language>(s.settings.language)
   const [audio, setAudio] = useState('')
-  const [preview, setPreview] = useState<
-    Pick<ReliefRequest, 'people' | 'existing' | 'urgency' | 'language' | 'items'> | null
-  >()
-  const [extracting, setExtracting] = useState(false)
-  const [extractionStatus, setExtractionStatus] = useState('')
+  const [preview, setPreview] = useState<{
+    people?: number
+    existing?: number
+    language: ReliefRequest['language']
+    urgency?: Priority
+  } | null>()
+  const [result, setResult] = useState<z.infer<typeof extraction>>()
+  const [loading, setLoading] = useState(false)
+  const [issue, setIssue] = useState('')
   const extractionVersion = useRef(0)
+  const enabled = live && live.integrations['Amazon Bedrock'] !== 'Disabled'
   const [id, setId] = useState(params.get('shelter') ?? '')
   const h = s.shelters.find((h) => h.id === id)
   const [items, setItems] = useState<Item[]>([])
   const [checked, setChecked] = useState(false)
   function reset() {
     extractionVersion.current += 1
-    setExtracting(false)
-    setExtractionStatus('')
+    setLoading(false)
+    setIssue('')
+    setResult(undefined)
     setPreview(undefined)
     setChecked(false)
   }
-  async function review() {
+  async function bedrock() {
     reset()
     const version = extractionVersion.current
-    const sample = extract(message, language)
-
-    if (sample || offline) {
-      setPreview(sample)
-      setItems(sample?.items ?? [{ category: 'Blankets', quantity: 1 }])
-      setExtractionStatus(sample ? 'Local sample extraction' : 'Manual entry required')
-      return
-    }
-
-    setExtracting(true)
+    setLoading(true)
     try {
-      const result = await extractRequest(message, language)
+      const data = extraction.parse(await request('/ai/extract', 'POST', { message, language }))
       if (version !== extractionVersion.current) return
-      setPreview(result.data)
-      setItems(result.data.items)
-      setExtractionStatus(
-        result.source === 'mock'
-          ? 'Simulated AWS response — not live AI'
-          : 'Amazon Bedrock extraction — review before saving'
-      )
-    } catch (error) {
+      const form = data.form
+      setId(s.shelters.find((h) => h.name === form.shelterName)?.id ?? '')
+      setResult(data)
+      setItems(form.items.length ? form.items : [{ category: 'Blankets', quantity: 0 }])
+      setPreview({
+        people: form.people ?? undefined,
+        existing: form.existing ?? undefined,
+        language: form.language,
+        urgency: form.urgency ?? undefined,
+      })
+    } catch (e) {
       if (version !== extractionVersion.current) return
-      setExtractionStatus(
-        (error instanceof Error ? error.message : 'Extraction failed') +
-        ' Enter details manually.'
-      )
-      setPreview(null)
-      setItems([{ category: 'Blankets', quantity: 1 }])
+      setIssue(e instanceof Error ? e.message : 'Extraction unavailable. Enter manually.')
     } finally {
-      if (version === extractionVersion.current) setExtracting(false)
+      if (version === extractionVersion.current) setLoading(false)
     }
+  }
+  function review() {
+    reset()
+    const result = extract(message, language)
+    setPreview(result)
+    setItems(result?.items ?? [{ category: 'Blankets', quantity: 1 }])
+    setChecked(false)
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -96,6 +119,7 @@ export default function Intake() {
           type: 'request',
           data: {
             shelterId: h.id,
+            ...(live && message.trim() ? { originalMessage: message } : {}),
             location: String(f.get('location')),
             people: Number(f.get('people')),
             existing: Number(f.get('existing')),
@@ -116,11 +140,18 @@ export default function Intake() {
         title="AI Request Intake"
         subtitle="Review a shelter’s latest supply needs before saving."
       />
-      <Note>Local samples remain available. New messages use the configured extraction service.</Note>
-      {extractionStatus && <p role="status">{extractionStatus}</p>}
+      <Note>
+        {enabled
+          ? 'Amazon Bedrock · ' +
+            live.integrations['Amazon Bedrock'] +
+            (live.integrations['Amazon Bedrock'] === 'Configured · unverified'
+              ? ' (fallback mode: account inference quotas are 0 in ap-south-1). Use Extract request for labeled synthetic samples or Enter manually.'
+              : ' · Review extracted facts before saving.')
+          : 'Bedrock is disabled. Sample extraction uses local rules. You can also enter details manually.'}
+      </Note>
       <div className="split items-start">
         <Panel title="Request message" icon={MessageSquareText}>
-          <div className="pad space-y-5">
+          <fieldset disabled={loading} className="pad space-y-5 min-w-0">
             <Field label="Language">
               <select
                 value={language}
@@ -163,33 +194,61 @@ export default function Intake() {
                 ))}
               </div>
             </div>
-            <div className="upload">
-              <label>
-                <AudioLines size={18} />
-                Optional audio
-                <input
-                  type="file"
-                  accept="audio/*"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    if (
-                      file &&
-                      (!file.type.startsWith('audio/') ||
-                        file.size > 10 * 1024 * 1024 ||
-                        !file.size)
-                    ) {
-                      e.target.value = ''
-                      setAudio('Choose a non-empty audio file up to 10 MB.')
-                    } else setAudio(file ? 'Selected locally. No file will be sent.' : '')
-                  }}
-                />
-              </label>
-              <small role="status">{audio} Transcription is not connected yet.</small>
-            </div>
+            {live && live.integrations['Amazon Transcribe'] !== 'Disabled' ? (
+              <Voice
+                onText={(text) => {
+                  reset()
+                  setMessage(text)
+                  setLanguage('Auto Detect')
+                }}
+              />
+            ) : (
+              <div className="upload">
+                <label>
+                  <AudioLines size={18} />
+                  Optional audio
+                  <input
+                    type="file"
+                    accept="audio/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (
+                        file &&
+                        (!file.type.startsWith('audio/') ||
+                          file.size > 10 * 1024 * 1024 ||
+                          !file.size)
+                      ) {
+                        e.target.value = ''
+                        setAudio('Choose a non-empty audio file up to 10 MB.')
+                      } else setAudio(file ? 'Selected locally. No file will be sent.' : '')
+                    }}
+                  />
+                </label>
+                <small role="status">
+                  {audio} Amazon Transcribe is disabled on this account. Audio stays local and is
+                  not uploaded.
+                </small>
+              </div>
+            )}
             <div className="actions">
-              <button className="btn primary" disabled={!message.trim() || extracting} onClick={review}>
+              {live && (
+                <button
+                  className="btn primary"
+                  type="button"
+                  disabled={!enabled || !message.trim() || loading}
+                  onClick={bedrock}
+                >
+                  <Sparkles />
+                  {loading ? 'Extracting…' : 'Extract with Amazon Bedrock'}
+                </button>
+              )}
+              <button
+                className={live ? 'btn' : 'btn primary'}
+                disabled={!message.trim()}
+                onClick={review}
+              >
                 <Sparkles />
-                {extracting ? 'Extracting…' : 'Extract request'}
+                Extract request
               </button>
               <button
                 className="btn"
@@ -203,9 +262,14 @@ export default function Intake() {
                 Enter manually
               </button>
             </div>
-          </div>
+          </fieldset>
         </Panel>
         <Panel title="Review & confirm" icon={ClipboardCheck}>
+          {issue && (
+            <div role="alert" className="warning">
+              {issue}
+            </div>
+          )}
           {preview === undefined ? (
             <div className="placeholder">
               <div className="tile orange">
@@ -227,6 +291,34 @@ export default function Intake() {
                   setChecked(false)
               }}
             >
+              {result ? (
+                <div className="wide space-y-2">
+                  <strong>Amazon Bedrock · {result.model}</strong>
+                  <small>
+                    {result.usage.inputTokens != null &&
+                      result.usage.outputTokens != null &&
+                      'Tokens · ' +
+                        result.usage.inputTokens +
+                        ' in / ' +
+                        result.usage.outputTokens +
+                        ' out'}
+                  </small>
+                  <p>{result.original}</p>
+                  {result.form.shelterName && (
+                    <small>Reported shelter · {result.form.shelterName}</small>
+                  )}
+                  {result.form.location && (
+                    <small>Reported location · {result.form.location}</small>
+                  )}
+                  {!!result.missingFields.length && (
+                    <div className="warning">
+                      Please verify missing fields · {result.missingFields.join(', ')}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                preview && <small className="wide">Local sample · Rule-based extraction</small>
+              )}
               {!preview && (
                 <small className="wide">
                   Manual entry · Verify all quantities before submitting.
@@ -253,13 +345,18 @@ export default function Intake() {
                   key={id}
                   maxLength={100}
                   name="location"
-                  defaultValue={h?.location}
+                  defaultValue={h?.location ?? result?.form.location ?? ''}
                 />
               </Field>
               <Num name="people" label="Number of people" value={preview?.people} />
               <Num name="existing" label="Existing blankets" value={preview?.existing} />
               <Field label="Urgency">
-                <select name="urgency" defaultValue={preview?.urgency ?? 'Medium'}>
+                <select
+                  name="urgency"
+                  required
+                  defaultValue={preview?.urgency ?? (result ? '' : 'Medium')}
+                >
+                  {result && <option value="">Choose an urgency</option>}
                   <Options values={priorities} />
                 </select>
               </Field>
@@ -343,7 +440,7 @@ export default function Intake() {
                   name="notes"
                   rows={2}
                   maxLength={1000}
-                  defaultValue={!preview ? message : ''}
+                  defaultValue={result?.form.notes ?? (!preview ? message : '')}
                 />
               </Field>
               <small className="wide">

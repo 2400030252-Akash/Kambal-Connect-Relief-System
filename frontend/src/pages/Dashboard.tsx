@@ -1,3 +1,4 @@
+import { Assistant } from '../components/Intelligence'
 import { ProgressStrip, Automation } from '../components/Operations'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -63,7 +64,7 @@ function Alerts() {
   )
 }
 function Forecast() {
-  const { s } = useDemo()
+  const { s, live } = useDemo()
   const w = localWeather.forecast(s)[0]
   return (
     <Link to="/weather" className="panel forecast">
@@ -78,7 +79,14 @@ function Forecast() {
       <div>
         Overnight low <b>{w.low}°C</b>
       </div>
-      <small>Synthetic forecast</small>
+      <small>
+        {live
+          ? (live.weather.source === live.weather.status
+              ? live.weather.source
+              : live.weather.source + ' · ' + live.weather.status) +
+            (live.weather.source === 'Simulated' ? ' · Refresh for live data' : '')
+          : 'Synthetic forecast'}
+      </small>
     </Link>
   )
 }
@@ -91,7 +99,7 @@ export default function Dashboard() {
         title="Command Center"
         subtitle={
           <>
-            <MapPin size={15} /> Delhi NCR <span>·</span> Winter relief operations
+            <MapPin size={15} /> Delhi NCR <span>·</span> Synthetic winter relief demo
           </>
         }
       >
@@ -306,6 +314,7 @@ export default function Dashboard() {
           </div>
         </Panel>
       </div>
+      {live && <Assistant />}
       <Automation />
     </>
   )

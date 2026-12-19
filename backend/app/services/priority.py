@@ -64,9 +64,10 @@ def score(shortage, vulnerable, low, hours, weights: Weights):
 def scores(s, weights, at=None):
     at = datetime.fromisoformat(at or now())
     needs = demand(s)
-    low = s["forecasts"][0].get("low") if s["forecasts"] else None
+    default_low = s["forecasts"][0].get("low") if s["forecasts"] else None
     output = {}
     for h in s["shelters"]:
+        low = s.get("weather", {}).get("sites", {}).get(h["id"], {}).get("overnight", default_low)
         since = h.get("waitingSince")
         hours = (
             max(0, (at - datetime.fromisoformat(since)).total_seconds() / 3600) if since else None

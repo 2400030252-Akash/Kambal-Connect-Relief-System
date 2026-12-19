@@ -8,7 +8,10 @@ export const samples = {
   Telugu: 'మా ఆశ్రయ కేంద్రంలో 60 మంది ఉన్నారు. మా దగ్గర 25 దుప్పట్లు మాత్రమే ఉన్నాయి. మాకు ఇంకా 35 దుప్పట్లు అవసరం.',
   Hindi: 'हमारे आश्रय केंद्र में 60 लोग हैं और केवल 25 कंबल हैं। हमें 35 अतिरिक्त कंबलों की आवश्यकता है।',
 }
-export type RequestInput = Omit<ReliefRequest, 'id' | 'status' | 'createdAt'> & { location: string }
+export type RequestInput = Omit<ReliefRequest, 'id' | 'status' | 'createdAt'> & {
+  location: string
+  originalMessage?: string
+}
 export function extract(message: string, selected: State['settings']['language']) {
   const language = (Object.keys(samples) as (keyof typeof samples)[]).find(
     (lang) => (selected === 'Auto Detect' || lang === selected) && samples[lang] === message.trim(),

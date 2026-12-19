@@ -119,6 +119,7 @@ export default function Analytics() {
           value={m.gap}
           icon={ClipboardList}
           color="red"
+          danger={m.gap > 0}
           detail="After free and committed stock"
         />
         <Metric

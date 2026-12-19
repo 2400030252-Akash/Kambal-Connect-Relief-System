@@ -1,3 +1,4 @@
+import { WeatherControls } from '../components/Intelligence'
 import { Link } from 'react-router-dom'
 import {
   CloudSun,
@@ -14,7 +15,7 @@ import { localWeather } from '../services/weather'
 import { need } from '../services/analytics'
 import { dateFormat } from '../utils/format'
 export default function Weather() {
-  const { s, m } = useDemo()
+  const { s, m, live } = useDemo()
   const forecast = localWeather.forecast(s)
   const w = forecast[0]
   const attention = s.shelters.filter(
@@ -23,10 +24,11 @@ export default function Weather() {
   return (
     <>
       <Heading title="Weather Intelligence" subtitle="Delhi NCR · Winter preparedness" />
-      <Note>
-        Synthetic three-day forecast for the demo scenario. These are simulated conditions, with no
-        live observations or official warnings.
-      </Note>
+      {live ? (
+        <WeatherControls live={live} />
+      ) : (
+        <Note>Synthetic three-day forecast for the demo scenario. Simulated conditions only.</Note>
+      )}
       <div className="panel forecast weather-hero">
         <h2>
           <CloudSun />
@@ -36,7 +38,7 @@ export default function Weather() {
           {w.temperature}°C <span>{w.risk} cold risk</span>
         </div>
         <p>
-          Overnight low <b>{w.low}°C</b> · Daytime high <b>{w.high}°C</b>
+          Daily low <b>{w.low}°C</b> · Daytime high <b>{w.high}°C</b>
         </p>
       </div>
       <div className="grid sm:grid-cols-3 gap-4">

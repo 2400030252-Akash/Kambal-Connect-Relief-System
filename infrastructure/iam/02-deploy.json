@@ -1,0 +1,46 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReviewedStacksWithExecutionRole",
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:CreateStack",
+        "cloudformation:UpdateStack"
+      ],
+      "Resource": [
+        "arn:aws:cloudformation:ap-south-1:<ACCOUNT_ID>:stack/kambal-connect-hackathon/*",
+        "arn:aws:cloudformation:ap-south-1:<ACCOUNT_ID>:stack/kambal-connect-hackathon-artifacts/*"
+      ],
+      "Condition": {
+        "ArnEquals": {
+          "cloudformation:RoleArn": "arn:aws:iam::<ACCOUNT_ID>:role/kambal-connect-hackathon-CloudFormation"
+        }
+      }
+    },
+    {
+      "Sid": "StackTags",
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:TagResource"
+      ],
+      "Resource": [
+        "arn:aws:cloudformation:ap-south-1:<ACCOUNT_ID>:stack/kambal-connect-hackathon/*",
+        "arn:aws:cloudformation:ap-south-1:<ACCOUNT_ID>:stack/kambal-connect-hackathon-artifacts/*"
+      ]
+    },
+    {
+      "Sid": "PassOnlyExecutionRole",
+      "Effect": "Allow",
+      "Action": [
+        "iam:PassRole"
+      ],
+      "Resource": "arn:aws:iam::<ACCOUNT_ID>:role/kambal-connect-hackathon-CloudFormation",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "cloudformation.amazonaws.com"
+        }
+      }
+    }
+  ]
+}

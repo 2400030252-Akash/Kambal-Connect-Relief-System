@@ -1,6 +1,7 @@
 """Shared accounting and validation for a single transactional state."""
 
 from collections import Counter
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -12,6 +13,7 @@ CUSTODY = {"In Transit", "Review required"}
 WAITING = {"Reserved", "Awaiting reassignment"}
 READY = {"Available", "Delivered"}
 BLANKETS = "Blankets"
+correlation = ContextVar("correlation", default="")
 
 
 def now():
@@ -36,6 +38,8 @@ def find(rows, key):
 
 def event(s, name, group, message, **payload):
     row = {
+        "correlationId": correlation.get() or uid("TRACE"),
+        "schemaVersion": 1,
         "id": uid("EV"),
         "createdAt": now(),
         "type": group,

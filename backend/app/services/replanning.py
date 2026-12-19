@@ -50,7 +50,7 @@ def record(s, cause, result, reason, **details):
     return entry
 
 
-def reassign(s, cause, a, d, original, unavailable=False):
+def reassign(s, cause, a, d, original, unavailable=False, released=False):
     existing = next((r for r in s["replans"] if r["eventId"] == cause["id"]), None)
     if existing:
         return existing
@@ -69,7 +69,9 @@ def reassign(s, cause, a, d, original, unavailable=False):
             **details,
         )
 
-    if cause["name"] != "VolunteerUpdated" or cause["payload"]["volunteerId"] == original:
+    if not released and (
+        cause["name"] != "VolunteerUpdated" or cause["payload"]["volunteerId"] == original
+    ):
         prev["status"] = "Unavailable" if unavailable else "Available"
     choices = candidates(s, a, exclude=original)
     if not choices:
@@ -106,7 +108,11 @@ def volunteer_change(s, v, changes):
         )
     v.update(changes)
     cause = event(
-        s, "VolunteerUpdated", "Delivery", f"{v['name']} · {v['status']}", volunteerId=v["id"]
+        s,
+        "VolunteerUnavailable" if changes.get("status") == "Unavailable" else "VolunteerUpdated",
+        "Delivery",
+        f"{v['name']} · {v['status']}",
+        volunteerId=v["id"],
     )
     if active and changes.get("status") == "Unavailable":
         result = reassign(s, cause, a, active, v["id"], True)
@@ -114,7 +120,7 @@ def volunteer_change(s, v, changes):
         return result
     if v["status"] in READY:
         for a in s["allocations"]:
-            if a["status"] != "Awaiting reassignment":
+            if a["status"] != "Awaiting reassignment" or a["id"] in s.get("pending", {}):
                 continue
             last = next(
                 (r for r in s["replans"] if r.get("deliveryId") == a["id"] and "originalId" in r),
@@ -162,13 +168,14 @@ def check_queue(s, cause):
             a["reason"] = "Updated pickup suggestion. " + rationale(s, a, eligible[0])
 
 
-def change_delivery(s, delivery_id, action, volunteer_id=None, review=None):
+def change_delivery(s, delivery_id, action, volunteer_id=None, review=None, defer=False):
     d = find(s["deliveries"], delivery_id)
     a = find(s["allocations"], d["allocationId"])
     require(d["status"] not in ("Delivered", "Cancelled"), "This delivery is already closed.")
     h = find(s["shelters"], a["shelterId"])
     plan = find(s["plans"], a["planId"])
     if action == "claim":
+        require(delivery_id not in s.get("pending", {}), "Replanning is still pending.")
         require(d["status"] in WAITING and not d.get("volunteerId"), "Delivery already claimed.")
         v = find(s["volunteers"], volunteer_id)
         require(
@@ -219,6 +226,12 @@ def change_delivery(s, delivery_id, action, volunteer_id=None, review=None):
                     volunteerId=v["id"],
                 )
             )
+            if defer and not review and d["status"] == "Assigned":
+                v["status"] = "Available"
+                update(a, d, "Awaiting reassignment")
+                s["pending"][delivery_id] = {"eventId": cause["id"], "version": d["version"]}
+                finish(s, plan)
+                return {"result": "Replanning pending", "eventId": cause["id"]}
             result = reassign(s, cause, a, d, v["id"], v["status"] == "Unavailable")
             finish(s, plan)
             return result

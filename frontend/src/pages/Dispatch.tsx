@@ -94,7 +94,13 @@ export default function Dispatch() {
           )
         })}
       </div>
-      {result && (
+      {!!s.pending.length && (
+        <div className="warning" role="status">
+          Replanning pending · {s.pending.length} deliveries awaiting EventBridge. Supplies remain
+          reserved.
+        </div>
+      )}
+      {result && !s.pending.length && (
         <div className={result.result === 'Reassigned' ? 'note' : 'warning'} role="status">
           <RefreshCcw size={18} />
           <div>
@@ -199,7 +205,7 @@ export default function Dispatch() {
               </thead>
               <tbody>
                 {waiting.map((a) => {
-                  const options = eligible(a)
+                  const options = s.pending.includes(a.id) ? [] : eligible(a)
                   const h = find(s.shelters, a.shelterId)
                   return (
                     <tr key={a.id}>
@@ -233,7 +239,11 @@ export default function Dispatch() {
                             Claim delivery
                           </button>
                         ) : (
-                          <small>No eligible volunteer</small>
+                          <small>
+                            {s.pending.includes(a.id)
+                              ? 'Replanning pending'
+                              : 'No eligible volunteer'}
+                          </small>
                         )}
                       </td>
                     </tr>

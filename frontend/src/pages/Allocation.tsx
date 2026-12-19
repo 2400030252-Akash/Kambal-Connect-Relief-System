@@ -102,7 +102,7 @@ function Explain({ a, close }: { a: Row; close: () => void }) {
   )
 }
 export default function Allocation() {
-  const { m, s } = useDemo()
+  const { m, s, guest } = useDemo()
   const [params, setParams] = useSearchParams()
   const [info, show] = useState(false)
   const rows = sampleAllocation.preview(s)
@@ -124,8 +124,9 @@ export default function Allocation() {
         </button>
       </Heading>
       <Note>
-        Example allocation plan · Live optimization and replanning are planned for Phase 2. Only
-        claimed deliveries reserve stock.
+        {guest
+          ? 'Read-only guest preview · Sample allocation plan from synthetic Delhi NCR data. Sign in as a coordinator for live OR-Tools CP-SAT optimization and DynamoDB reservations.'
+          : 'Example allocation plan · Live optimization and replanning are planned for Phase 2. Only claimed deliveries reserve stock.'}
       </Note>
       <div className="metrics">
         <Metric icon={UsersRound} label="Total demand" value={m.demand} color="orange" />
@@ -216,11 +217,11 @@ export default function Allocation() {
       </div>
       {selected && <Explain a={selected} close={() => setParams({})} />}
       {info && (
-        <Dialog title="Example plan only" close={() => show(false)} compact>
+        <Dialog title={guest ? 'Sample plan preview' : 'Example plan only'} close={() => show(false)} compact>
           <p>
-            The live allocation engine will be connected in Phase 2. The current sample has{' '}
-            {rows.length} outstanding assignments. You can review each one and override its quantity
-            or warehouse.
+            {guest
+              ? `Guest preview displays ${rows.length} synthetic sample assignments for exploration. Sign in as a coordinator to generate and confirm optimal OR-Tools CP-SAT plans in DynamoDB.`
+              : `The live allocation engine will be connected in Phase 2. The current sample has ${rows.length} outstanding assignments. You can review each one and override its quantity or warehouse.`}
           </p>
           <button className="btn primary mt-5" onClick={() => show(false)}>
             Review sample plan

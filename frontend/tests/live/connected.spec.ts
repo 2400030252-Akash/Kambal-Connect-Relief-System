@@ -192,3 +192,65 @@ test('In-transit cancellation waits for a verified return before reassignment', 
   expect(await inventory()).toEqual(before)
   expect((await (await request.get(base + '/dashboard')).json()).demand).toBe(390)
 })
+test('Manual AI fallback, read-only questions and preparedness', async ({ page, request }) => {
+  await go(page, 'AI Request Intake')
+  await click(page, 'Telugu')
+  await expect(page.getByRole('button', { name: 'Extract with Amazon Bedrock' })).toBeDisabled()
+  await click(page, 'Extract request')
+  await expect(page.getByText('Local sample · Rule-based extraction')).toBeVisible()
+  await go(page, 'Command Center')
+  await page
+    .getByLabel('Ask about current relief operations')
+    .fill('How many blankets are available?')
+  await click(page, 'Ask')
+  await expect(page.getByText('300 blankets are available.')).toBeVisible()
+  await go(page, 'Weather Intelligence')
+  await page.getByText('Simulate 3°C cold wave').click()
+  await click(page, 'Generate preparedness plan')
+  await expect(page.getByText('Simulated cold wave · Proposal only')).toBeVisible()
+  await click(page, 'Confirm review only')
+  await expect(page.getByText('Review recorded. No stock reserved or dispatched.')).toBeVisible()
+  const data = await (await request.get(base + '/dashboard')).json()
+  expect([data.demand, data.available, data.blanketReserved]).toEqual([390, 300, 0])
+})
+test('Bedrock form with mocked API requires human review', async ({ page }) => {
+  await page.route('**/api/state', async (route) => {
+    const response = await route.fetch()
+    const data = await response.json()
+    data.integrations['Amazon Bedrock'] = 'Configured · unverified'
+    await route.fulfill({ response, json: data })
+  })
+  await page.route('**/api/ai/extract', async (route) => {
+    const body = route.request().postDataJSON()
+    await route.fulfill({
+      json: {
+        model: 'fixture',
+        usage: { inputTokens: 25 },
+        original: body.message,
+        requiresConfirmation: true,
+        missingFields: ['urgency', 'location'],
+        form: {
+          language: 'Telugu',
+          shelterName: null,
+          location: null,
+          people: 60,
+          existing: 25,
+          urgency: null,
+          items: [{ category: 'Blankets', quantity: 35 }],
+          notes: null,
+        },
+      },
+    })
+  })
+  await page.reload()
+  await go(page, 'AI Request Intake')
+  await click(page, 'Telugu')
+  await click(page, 'Extract with Amazon Bedrock')
+  await expect(page.getByText(/Please verify missing/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Submit request' })).toBeDisabled()
+  await page.getByLabel('Shelter name').selectOption({ label: 'Muskaan Centre' })
+  await page.getByLabel('Urgency').selectOption('High')
+  await page.getByRole('checkbox').check()
+  await click(page, 'Submit request')
+  await expect(kpis(page).first()).toHaveText('390')
+})

@@ -1,0 +1,23 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "Service": "cloudformation.amazonaws.com"
+      },
+      "Action": "sts:AssumeRole",
+      "Condition": {
+        "StringEquals": {
+          "aws:SourceAccount": "<ACCOUNT_ID>"
+        },
+        "ArnLike": {
+          "aws:SourceArn": [
+            "arn:aws:cloudformation:ap-south-1:<ACCOUNT_ID>:stack/kambal-connect-hackathon/*",
+            "arn:aws:cloudformation:ap-south-1:<ACCOUNT_ID>:stack/kambal-connect-hackathon-artifacts/*"
+          ]
+        }
+      }
+    }
+  ]
+}

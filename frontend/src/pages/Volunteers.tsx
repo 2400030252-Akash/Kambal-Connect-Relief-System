@@ -9,7 +9,7 @@ import { limit } from '../services/allocation'
 import { initials, stamp } from '../utils/format'
 
 export default function Volunteers() {
-  const { s, m, send } = useDemo()
+  const { s, m, send, guest } = useDemo()
   const [claimId, setClaim] = useState('')
   const claim = m.pending.find((a) => a.id === claimId)
   const eligible = s.volunteers.filter((v) => ready(v) && v.capacity >= (claim?.quantity ?? 0))
@@ -21,8 +21,9 @@ export default function Volunteers() {
         subtitle={m.readyCount + ' ready to claim · ' + m.active.length + ' active deliveries'}
       />
       <Note>
-        Local demo · Claims are checked in this browser. Cancelled assignments return to the queue
-        for manual claiming.
+        {guest
+          ? 'Read-only guest preview · Synthetic volunteer roster and deliveries. Sign in as a coordinator for atomic DynamoDB claims and EventBridge cancellation reassignment.'
+          : 'Local demo · Claims are checked in this browser. Cancelled assignments return to the queue for manual claiming.'}
       </Note>
       <div className="vol-grid">
         {s.volunteers.map((v) => {

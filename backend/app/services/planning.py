@@ -60,6 +60,7 @@ def generate(s, options):
         "createdAt": at,
         "status": "Draft",
         "scores": breakdown,
+        "weatherSource": s.get("weather", {}).get("source", "Simulated"),
         "weights": options.weights.model_dump(),
         "freeByItem": dict(free_by_item),
         "eligibleCount": len(eligible),

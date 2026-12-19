@@ -85,9 +85,35 @@ export const tone = (label: string) => {
     ].includes(label)
   )
     return 'red'
-  if (['High', 'Awaiting relief', 'Open', 'Assigned', 'Moderate'].includes(label)) return 'orange'
-  if (['Low', 'Delivered', 'Available', 'Supplied', 'Fulfilled'].includes(label)) return 'green'
-  if (['Medium', 'In Transit', 'In progress', 'Reserved'].includes(label)) return 'blue'
+  if (
+    [
+      'High',
+      'Awaiting relief',
+      'Open',
+      'Assigned',
+      'Moderate',
+      'Simulated',
+      'Configured · unverified',
+      'Fallback mode',
+      'Login required',
+    ].includes(label)
+  )
+    return 'orange'
+  if (
+    [
+      'Low',
+      'Delivered',
+      'Available',
+      'Supplied',
+      'Fulfilled',
+      'Read verified',
+      'Reassignment received',
+      'Request verified',
+    ].includes(label)
+  )
+    return 'green'
+  if (['Medium', 'In Transit', 'In progress', 'Reserved', 'Read-only preview'].includes(label))
+    return 'blue'
   return 'grey'
 }
 export function Badge({ value, color = tone(value) }: { value: string; color?: string }) {
@@ -105,6 +131,7 @@ export function Metric({
   color = 'blue',
   detail,
   to,
+  danger = false,
 }: {
   label: string
   value: string | number
@@ -112,6 +139,7 @@ export function Metric({
   color?: string
   detail?: string
   to?: string
+  danger?: boolean
 }) {
   const content = (
     <>
@@ -121,7 +149,7 @@ export function Metric({
         </span>
         {to && <ArrowUpRight size={15} />}
       </div>
-      <strong>{value}</strong>
+      <strong className={danger ? 'danger' : undefined}>{value}</strong>
       <span>{label}</span>
       {detail && <small>{detail}</small>}
     </>

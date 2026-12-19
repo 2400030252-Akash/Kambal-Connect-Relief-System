@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ZodError } from 'zod'
 import { AlertCircle, CheckCircle2, X } from 'lucide-react'
-import { localGateway as gateway, storageKey, type Command } from '../services/gateway'
+import { freshState, localGateway as gateway, storageKey, type Command } from '../services/gateway'
 import {
   executeServer,
   loadServer,
@@ -11,14 +11,28 @@ import {
   type Action,
   type Snapshot,
 } from '../services/api'
+import {
+  clearSession,
+  cloudSignIn,
+  enterGuest as markGuest,
+  exitGuest as unmarkGuest,
+  hasCallback,
+  hasSession,
+  isGuest,
+  startLogin,
+} from '../services/auth'
 import { analytics, type Metrics } from '../services/analytics'
 import type { State } from '../types/domain'
+import Landing from '../pages/Landing'
 
 type Demo = {
   s: State
   m: Metrics
   send: (action: Action, message: string) => Promise<boolean>
   live?: Snapshot
+  guest: boolean
+  exitGuest: () => void
+  login: (nextPath?: string) => void
   busy: boolean
   error: string
   clear: () => void
@@ -29,22 +43,37 @@ export function useDemo() {
   if (!value) throw new Error('Missing data provider')
   return value
 }
-const queryKey = ['demo']
+
 export function DemoProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient()
+  const [guest, setGuest] = useState<boolean>(() => isGuest())
+  const [authNotice, setAuthNotice] = useState('')
+  const showLanding = cloudSignIn && !guest && !hasSession() && !hasCallback()
+  const queryKey = useMemo(() => ['demo', guest ? 'guest' : offline ? 'offline' : 'live'], [guest])
+
   const {
     data: s,
     isPending,
     isError,
+    error: queryError,
     refetch,
   } = useQuery<State>({
     queryKey,
-    queryFn: offline ? gateway.load : loadServer,
+    enabled: !showLanding,
+    queryFn: guest ? async () => freshState() : offline ? gateway.load : loadServer,
     retry: false,
-    staleTime: offline ? Infinity : 4000,
-    refetchInterval: offline ? false : 12000,
+    staleTime: offline || guest ? Infinity : 4000,
+    refetchInterval:
+      offline || guest
+        ? false
+        : (q) =>
+            q.state.data && hasServer(q.state.data) && q.state.data.pending.length
+              ? 1500
+              : import.meta.env.VITE_CLIENT_ID
+                ? 60000
+                : 12000,
   })
-  const live = s && hasServer(s) ? s : undefined
+  const live = !guest && s && hasServer(s) ? s : undefined
   const m = useMemo(() => s && { ...analytics(s), ...live?.metrics }, [s, live])
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
@@ -53,21 +82,59 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     setNotice('')
     setError('')
   }
+
+  const explore = () => {
+    setAuthNotice('')
+    markGuest()
+    setGuest(true)
+  }
+  const leaveGuest = () => {
+    unmarkGuest()
+    setGuest(false)
+    client.removeQueries({ queryKey: ['demo', 'guest'] })
+  }
+  const login = (nextPath?: string) => {
+    setAuthNotice('')
+    void startLogin(nextPath)
+  }
+
   useEffect(() => {
     if (notice) {
       const timer = setTimeout(clear, 3500)
       return () => clearTimeout(timer)
     }
   }, [notice])
+
   useEffect(() => {
-    if (!offline) return
+    if (!offline || guest) return
     function sync(e: StorageEvent) {
       if (e.key === storageKey) void refetch()
     }
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
-  }, [refetch])
+  }, [refetch, guest])
+
+  // If a stored cloud session was revoked/expired, return cleanly to the landing page.
+  useEffect(() => {
+    if (
+      cloudSignIn &&
+      !guest &&
+      isError &&
+      queryError instanceof Error &&
+      /Session expired|Sign in required|Sign-in cancelled|Sign-in expired|Sign-in failed/.test(
+        queryError.message,
+      )
+    ) {
+      clearSession()
+      setAuthNotice(queryError.message)
+    }
+  }, [guest, isError, queryError])
+
   async function send(action: Action, message: string) {
+    if (guest) {
+      setError('Guest preview is read-only. Sign in as a coordinator to save changes.')
+      return false
+    }
     if (busy) return false
     setBusy(true)
     clear()
@@ -95,6 +162,10 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       setBusy(false)
     }
   }
+
+  if (showLanding) {
+    return <Landing onExplore={explore} onLogin={() => login()} notice={authNotice} />
+  }
   if (isPending)
     return (
       <p role="status" className="p-10">
@@ -108,27 +179,36 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         <p>
           {offline
             ? 'Check browser storage or reset invalid local records. Resetting removes your local changes.'
-            : 'Could not load the SQLite operations data. Check the FastAPI server and retry.'}
+            : 'Could not load operations. Check API availability and coordinator sign-in, then retry.'}
         </p>
-        <button className="btn" onClick={() => void refetch()}>
-          Try again
-        </button>{' '}
-        {offline && (
-          <button
-            className="btn primary"
-            onClick={() => {
-              if (confirm('Replace all local data with the initial scenario?'))
-                void send({ type: 'reset' }, 'Demo restored.')
-            }}
-          >
-            Reset demo
+        <div className="actions">
+          <button className="btn" onClick={() => void refetch()}>
+            Try again
           </button>
-        )}
+          {cloudSignIn && (
+            <button className="btn primary" onClick={explore}>
+              Explore Demo
+            </button>
+          )}
+          {offline && (
+            <button
+              className="btn primary"
+              onClick={() => {
+                if (confirm('Replace all local data with the initial scenario?'))
+                  void send({ type: 'reset' }, 'Demo restored.')
+              }}
+            >
+              Reset demo
+            </button>
+          )}
+        </div>
         {error && <p role="alert">{error}</p>}
       </main>
     )
   return (
-    <Context.Provider value={{ s, m, live, busy, send, error, clear: () => setError('') }}>
+    <Context.Provider
+      value={{ s, m, live, guest, exitGuest: leaveGuest, login, busy, send, error, clear: () => setError('') }}
+    >
       {children}
       {(notice || error) && (
         <div role={error ? 'alert' : 'status'} className={'toast ' + (error ? 'failure' : '')}>
