@@ -31,11 +31,22 @@ router = APIRouter(prefix="/api")
 class Session:
     def __init__(self, request: Request, if_match: int | None = Header(default=None)):
         self.db: Operations = request.app.state.store
+        self.on_lambda = "aws.event" in request.scope
         self.expected = if_match
+        self.key = request.headers.get("Idempotency-Key")
+        if self.key:
+            require(1 <= len(self.key) <= 80, "Invalid command key.", 422)
 
     def write(self, action):
         with self.db.edit(self.expected) as state:
+            if self.key:
+                require(
+                    self.key not in state.get("commandKeys", []),
+                    "Command already applied. Refresh before retrying.",
+                )
             result = action(state)
+            if self.key:
+                state["commandKeys"] = [self.key, *state.get("commandKeys", [])[:127]]
             refresh(state)
         return result
 
@@ -43,7 +54,12 @@ class Session:
 DB = Annotated[Session, Depends(Session)]
 
 
-def coordinator(x_demo_role: str | None = Header(default=None)):
+def coordinator(request: Request, x_demo_role: str | None = Header(default=None)):
+    if settings.mode == "AWS":
+        require(
+            getattr(request.state, "coordinator", False), "Coordinator authorization required.", 403
+        )
+        return
     # Explicit demo role assertion only. Production requires a verified identity provider.
     require(
         settings.environment in ("test", "local") and x_demo_role == "coordinator",
@@ -54,7 +70,12 @@ def coordinator(x_demo_role: str | None = Header(default=None)):
 
 @router.get("/state")
 def state(db: DB):
-    return snapshot(db.db.read())
+    from app.services.status import public_snapshot
+
+    s = public_snapshot(snapshot(db.db.read()))
+    if db.on_lambda:
+        s["integrations"]["Lambda"] = "Request verified"
+    return s
 
 
 @router.get("/dashboard")
@@ -121,6 +142,8 @@ def requests(db: DB):
 
 @router.post("/requests", status_code=201)
 def create_request(body: RequestInput, db: DB):
+    if settings.mode == "AWS":
+        require(body.confirmed, "Confirm the request before saving.", 422)
     return db.write(lambda s: save_request(s, body))
 
 
@@ -186,7 +209,11 @@ def claim(key: str, body: Claim, db: DB):
 
 @router.post("/deliveries/{key}/cancel")
 def cancel(key: str, body: Claim, db: DB):
-    return db.write(lambda s: replanning.change_delivery(s, key, "cancel", body.volunteer_id))
+    return db.write(
+        lambda s: replanning.change_delivery(
+            s, key, "cancel", body.volunteer_id, defer=getattr(db.db, "asynchronous", False)
+        )
+    )
 
 
 @router.post("/deliveries/{key}/start")
@@ -220,6 +247,7 @@ def replans(db: DB):
 
 @router.post("/demo/reset", dependencies=[Depends(coordinator)])
 def reset(body: Reset, db: DB):
+    require(settings.mode == "LOCAL" or settings.allow_reset, "Cloud reset disabled.", 403)
     require(body.confirm, "Reset requires explicit confirmation.", 422)
 
     def restore(s):

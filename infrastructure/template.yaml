@@ -1,0 +1,357 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Kambal Connect local-to-cloud winter relief demonstration
+Parameters:
+  ArtifactBucket: {Type: String}
+  ArtifactKey: {Type: String}
+  EnableRoutes: {Type: String, Default: 'false', AllowedValues: ['true','false']}
+  ModelId:
+    Type: String
+    Default: ''
+    AllowedPattern: '[a-z0-9.:-]*'
+  VoiceEnabled: {Type: String, Default: 'false', AllowedValues: ['true','false']}
+  ResetEnabled: {Type: String, Default: 'false', AllowedValues: ['true','false']}
+  HostingEnabled: {Type: String, Default: 'false', AllowedValues: ['true','false']}
+Conditions:
+  UseRoutes: !Equals [!Ref EnableRoutes, 'true']
+  UseVoice: !Equals [!Ref VoiceEnabled, 'true']
+  UseHosting: !Equals [!Ref HostingEnabled, 'true']
+  UseAI: !Not [!Equals [!Ref ModelId, '']]
+Resources:
+  Site:
+    Condition: UseHosting
+    Type: AWS::Amplify::App
+    Properties:
+      Name: !Ref AWS::StackName
+      Platform: WEB
+      Tags: [{Key: Project, Value: KambalConnect}]
+      CustomRules:
+        - Source: '</^[^.]+$|\.(?!(css|gif|ico|jpg|jpeg|js|png|txt|svg|woff|woff2|ttf|map|json|webp)$)([^.]+$)/>'
+          Status: '200'
+          Target: /index.html
+  Main:
+    Condition: UseHosting
+    Type: AWS::Amplify::Branch
+    Properties:
+      AppId: !GetAtt Site.AppId
+      BranchName: main
+      Tags: [{Key: Project, Value: KambalConnect}]
+      EnableAutoBuild: false
+      Stage: DEVELOPMENT
+  Pool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub '${AWS::StackName}-coordinators'
+      AdminCreateUserConfig: {AllowAdminCreateUserOnly: true}
+      UserPoolTier: LITE
+      UserPoolTags: {Project: KambalConnect}
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 14
+          RequireNumbers: true
+          RequireSymbols: true
+          RequireUppercase: true
+          RequireLowercase: true
+  Group:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: coordinator
+      UserPoolId: !Ref Pool
+  Domain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      UserPoolId: !Ref Pool
+      Domain: !Sub 'kc-${AWS::AccountId}-${AWS::Region}-demo'
+  Identity:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref Pool
+      GenerateSecret: false
+      SupportedIdentityProviders: [COGNITO]
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid]
+      PreventUserExistenceErrors: ENABLED
+      CallbackURLs:
+        - http://localhost:5174/
+        - !If [UseHosting, !Sub 'https://main.${Site.DefaultDomain}/', !Ref 'AWS::NoValue']
+      LogoutURLs:
+        - http://localhost:5174/
+        - !If [UseHosting, !Sub 'https://main.${Site.DefaultDomain}/', !Ref 'AWS::NoValue']
+  Operations:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${AWS::StackName}-operations'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+        - {AttributeName: sk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+        - {AttributeName: sk, KeyType: RANGE}
+      # DynamoDB default encryption with the AWS owned key avoids a customer key.
+      SSESpecification: {SSEEnabled: false}
+  Bus:
+    Type: AWS::Events::EventBus
+    Properties:
+      Name: !Sub '${AWS::StackName}-operations'
+  Audio:
+    Condition: UseVoice
+    Type: AWS::S3::Bucket
+    Properties:
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules: [{Status: Enabled, ExpirationInDays: 1}]
+      Tags:
+        - {Key: Project, Value: KambalConnect}
+        - {Key: Environment, Value: Hackathon}
+        - {Key: ManagedBy, Value: InfrastructureAsCode}
+  ApiRole:
+    Condition: UseVoice
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: Operations
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt ApiLogs.Arn
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Query]
+                Resource: !GetAtt Operations.Arn
+              - Effect: Allow
+                Action: events:PutEvents
+                Resource: !GetAtt Bus.Arn
+              - !If
+                - UseAI
+                - Effect: Allow
+                  Action: bedrock:InvokeModel
+                  Resource: !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${ModelId}'
+                - !Ref 'AWS::NoValue'
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: [!Sub '${Audio.Arn}/clips/*', !Sub '${Audio.Arn}/text/*']
+              - Effect: Allow
+                Action: s3:GetBucketLocation
+                Resource: !GetAtt Audio.Arn
+              - Effect: Allow
+                Action: [transcribe:StartTranscriptionJob, transcribe:GetTranscriptionJob, transcribe:TagResource]
+                Resource: !Sub 'arn:${AWS::Partition}:transcribe:${AWS::Region}:${AWS::AccountId}:transcription-job/kambal-*'
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-Api'
+      RetentionInDays: 7
+  Api:
+    DependsOn: ApiLogs
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.12
+      Architectures: [x86_64]
+      Code:
+        S3Bucket: !Ref ArtifactBucket
+        S3Key: !Ref ArtifactKey
+      Timeout: 28
+      MemorySize: 1536
+      Tags:
+        - {Key: Project, Value: KambalConnect}
+        - {Key: Environment, Value: Hackathon}
+        - {Key: ManagedBy, Value: InfrastructureAsCode}
+      FunctionName: !Sub '${AWS::StackName}-Api'
+      Handler: app.handler.api
+      Role: !If [UseVoice, !GetAtt ApiRole.Arn, !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${AWS::StackName}-Api']
+      Environment:
+        Variables:
+          KAMBAL_MODE: AWS
+          KAMBAL_ENVIRONMENT: staging
+          KAMBAL_AWS_REGION: !Ref AWS::Region
+          KAMBAL_TABLE: !Ref Operations
+          KAMBAL_BUS: !Ref Bus
+          KAMBAL_MODEL_ID: !Ref ModelId
+          KAMBAL_ALLOW_RESET: !Ref ResetEnabled
+          KAMBAL_AUDIO_BUCKET: !If [UseVoice,!Ref Audio,'']
+          KAMBAL_ALLOWED_ORIGINS: !If
+            - UseHosting
+            - !Sub '["http://localhost:5174","https://main.${Site.DefaultDomain}"]'
+            - '["http://localhost:5174"]'
+  WorkerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-Worker'
+      RetentionInDays: 7
+  Worker:
+    DependsOn: WorkerLogs
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.12
+      Architectures: [x86_64]
+      Code:
+        S3Bucket: !Ref ArtifactBucket
+        S3Key: !Ref ArtifactKey
+      Timeout: 28
+      MemorySize: 1536
+      Tags:
+        - {Key: Project, Value: KambalConnect}
+        - {Key: Environment, Value: Hackathon}
+        - {Key: ManagedBy, Value: InfrastructureAsCode}
+      Environment:
+        Variables:
+          KAMBAL_MODE: AWS
+          KAMBAL_ENVIRONMENT: staging
+          KAMBAL_AWS_REGION: !Ref AWS::Region
+          KAMBAL_TABLE: !Ref Operations
+          KAMBAL_BUS: !Ref Bus
+      FunctionName: !Sub '${AWS::StackName}-Worker'
+      Handler: app.handler.worker
+      Role: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${AWS::StackName}-Worker'
+  Gateway:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Ref AWS::StackName
+      Description: Authenticated Kambal Connect relief operations
+      ProtocolType: HTTP
+      Tags: {Project: KambalConnect}
+      CorsConfiguration:
+        AllowOrigins:
+          - http://localhost:5174
+          - !If [UseHosting, !Sub 'https://main.${Site.DefaultDomain}', !Ref 'AWS::NoValue']
+        AllowMethods: [GET,POST,PATCH,OPTIONS]
+        AllowHeaders: [Authorization,Content-Type,If-Match,Idempotency-Key]
+  Auth:
+    Condition: UseRoutes
+    Type: AWS::ApiGatewayV2::Authorizer
+    Properties:
+      ApiId: !Ref Gateway
+      AuthorizerType: JWT
+      Name: Coordinator
+      IdentitySource: ['$request.header.Authorization']
+      JwtConfiguration:
+        Audience: [!Ref Identity]
+        Issuer: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${Pool}'
+  Integration:
+    Condition: UseRoutes
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Gateway
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt Api.Arn
+      PayloadFormatVersion: '2.0'
+      TimeoutInMillis: 29000
+  Route:
+    Condition: UseRoutes
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Gateway
+      RouteKey: 'GET /{proxy+}'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref Auth
+      Target: !Sub 'integrations/${Integration}'
+  PostRoute:
+    Condition: UseRoutes
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Gateway
+      RouteKey: 'POST /{proxy+}'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref Auth
+      Target: !Sub 'integrations/${Integration}'
+  PatchRoute:
+    Condition: UseRoutes
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Gateway
+      RouteKey: 'PATCH /{proxy+}'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref Auth
+      Target: !Sub 'integrations/${Integration}'
+  AiRoute:
+    Condition: UseRoutes
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Gateway
+      RouteKey: 'POST /api/ai/{method}'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref Auth
+      Target: !Sub 'integrations/${Integration}'
+  Stage:
+    Condition: UseRoutes
+    DependsOn: [Route, PostRoute, PatchRoute, AiRoute]
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref Gateway
+      StageName: '$default'
+      Tags: {Project: KambalConnect}
+      AutoDeploy: true
+      RouteSettings:
+        'POST /api/ai/{method}': {ThrottlingBurstLimit: 3, ThrottlingRateLimit: 1}
+      DefaultRouteSettings: {ThrottlingBurstLimit: 8, ThrottlingRateLimit: 3}
+  InvokeApi:
+    Condition: UseRoutes
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !GetAtt Api.Arn
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Gateway}/*/*/*'
+  Cancel:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub '${AWS::StackName}-cancel'
+      EventBusName: !Ref Bus
+      EventPattern:
+        source: [kambal.operations]
+        detail-type: [VolunteerCancelled]
+      Targets:
+        - Id: Replan
+          Arn: !GetAtt Worker.Arn
+          RetryPolicy: {MaximumEventAgeInSeconds: 600, MaximumRetryAttempts: 3}
+  Recovery:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub '${AWS::StackName}-recovery'
+      ScheduleExpression: rate(5 minutes)
+      Targets:
+        - Id: RetryOutbox
+          Arn: !GetAtt Worker.Arn
+          RetryPolicy: {MaximumEventAgeInSeconds: 300, MaximumRetryAttempts: 1}
+  InvokeReplan:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !GetAtt Worker.Arn
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt Cancel.Arn
+  InvokeRecovery:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !GetAtt Worker.Arn
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt Recovery.Arn
+Outputs:
+  ApiId: {Value: !Ref Gateway}
+  ApiUrl: {Value: !GetAtt Gateway.ApiEndpoint}
+  Table: {Value: !Ref Operations}
+  UserPool: {Value: !Ref Pool}
+  ClientId: {Value: !Ref Identity}
+  AuthDomain: {Value: !Sub 'https://${Domain}.auth.${AWS::Region}.amazoncognito.com'}
+  BusName: {Value: !Ref Bus}
+  SiteUrl: {Condition: UseHosting, Value: !Sub 'https://main.${Site.DefaultDomain}'}
+  AmplifyId: {Condition: UseHosting, Value: !GetAtt Site.AppId}
+  AudioBucket: {Condition: UseVoice, Value: !Ref Audio}

@@ -1,3 +1,4 @@
+import { clearSession, cloudSignIn, token } from './auth'
 import { z } from 'zod'
 import {
   stateSchema,
@@ -12,7 +13,9 @@ import {
 import type { Command } from './gateway'
 
 export const offline = import.meta.env.MODE === 'offline'
-const base = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000') + '/api'
+const base =
+  (import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000') +
+  '/api'
 const preferences = 'kambal.preferences.v2'
 const factorSchema = z.object({
   shortage: z.number().nullable(),
@@ -39,6 +42,7 @@ const planSchema = z.object({
   tripLimit: z.number().optional(),
   scores,
   solver: z.string(),
+  weatherSource: z.string().optional(),
   weights: factorSchema,
   needs: z.array(
     z.object({
@@ -64,6 +68,28 @@ const n = z.number().nonnegative()
 const apiSchema = z.object({
   ...stateSchema.shape,
   revision: n,
+  mode: z.enum(['LOCAL', 'AWS']),
+  pending: z.array(z.string()),
+  integrations: z.record(z.string(), z.string()),
+  resetEnabled: z.boolean(),
+  weather: z.object({
+    source: z.string(),
+    updatedAt: z.string().optional(),
+    error: z.string().optional(),
+    threshold: z.number(),
+    status: z.string(),
+    advisory: z.string().optional(),
+    sites: z.record(
+      z.string(),
+      z.object({
+        temperature: z.number(),
+        overnight: z.number(),
+        wind: z.number(),
+        observed: z.string(),
+        days: z.array(z.object({ low: z.number() })),
+      }),
+    ),
+  }),
   scores,
   plans: z.array(planSchema),
   replans: z.array(replan),
@@ -129,23 +155,45 @@ export type LiveCommand =
   | { type: 'review'; id: string; action: 'delivered' | 'returned'; reason: string }
 export type Action = Command | LiveCommand
 
-async function request(path: string, method = 'GET', data?: unknown, revision?: number) {
+export async function request(
+  path: string,
+  method = 'GET',
+  data?: unknown,
+  revision?: number,
+  retried = false,
+): Promise<any> {
+  const auth = await token()
   const response = await fetch(base + path, {
     method,
     signal: AbortSignal.timeout(30000),
     cache: 'no-store',
-    headers:
-      method === 'GET'
+    headers: {
+      ...(auth ? { Authorization: 'Bearer ' + auth } : {}),
+      ...(method === 'GET'
         ? {}
         : {
             'Content-Type': 'application/json',
-            'X-Demo-Role': 'coordinator',
+            ...(revision != null ? { 'Idempotency-Key': crypto.randomUUID() } : {}),
+            ...(!auth ? { 'X-Demo-Role': 'coordinator' } : {}),
             ...(revision != null ? { 'If-Match': String(revision) } : {}),
-          },
+          }),
+    },
     body: data === undefined ? undefined : JSON.stringify(data),
   }).catch(() => {
     throw new Error('Could not reach FastAPI. Check the server and refresh before retrying.')
   })
+  if (response.status === 401 && cloudSignIn) {
+    if (!retried) {
+      try {
+        await token(true)
+        return request(path, method, data, revision, true)
+      } catch {
+        /* Fall through to session expiration message. */
+      }
+    }
+    clearSession()
+    throw new Error('Session expired. Sign in again.')
+  }
   if (!response.ok) {
     const result = await response.json().catch(() => ({}))
     throw new Error(
@@ -208,7 +256,7 @@ export async function executeServer(command: Action, current: Snapshot) {
       return id ? patch(path + '/' + id, body) : post(path, body)
     }
     case 'request':
-      return post('/requests', command.data)
+      return post('/requests', { ...command.data, confirmed: true })
     case 'reset': {
       const result = await post('/demo/reset', { confirm: true })
       localStorage.removeItem(preferences)

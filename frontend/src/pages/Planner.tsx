@@ -1,3 +1,4 @@
+import { Assistant } from '../components/Intelligence'
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
@@ -51,7 +52,7 @@ function Breakdown({ score }: { score: Score }) {
       ))}
       <small>
         Largest item gap {score.inputs.shortage} · {score.inputs.vulnerability} vulnerable residents
-        · Synthetic low {score.inputs.temperature ?? 'unknown'}°C · Wait{' '}
+        · Forecast low {score.inputs.temperature ?? 'unknown'}°C · Wait{' '}
         {score.inputs.waiting?.toFixed(1) ?? 'unknown'} h
       </small>
       {!!score.missing.length && (
@@ -119,6 +120,8 @@ function Detail({ plan, a, close }: { plan: Plan; a: Allocation; close: () => vo
           ))}
         </div>
         <Breakdown score={plan.scores[h.id]} />
+        <small>Forecast at generation · {plan.weatherSource ?? 'Simulated'}</small>
+        <Assistant key={a.id} allocationId={a.id} />
         <div className="space-y-2">
           <h3>Why this delivery</h3>
           <p>
@@ -462,7 +465,14 @@ export default function Planner() {
       <Panel
         title="Shelter priority"
         icon={Network}
-        extra={<small>Decision support · Synthetic weather</small>}
+        extra={
+          <small>
+            Decision support ·{' '}
+            {plan
+              ? (plan.weatherSource ?? 'Simulated') + ' at generation'
+              : live.weather.source + ' · ' + live.weather.status}
+          </small>
+        }
       >
         <div className="table-wrap">
           <table>

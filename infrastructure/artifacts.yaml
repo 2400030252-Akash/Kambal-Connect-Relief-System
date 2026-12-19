@@ -1,0 +1,26 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Kambal Connect isolated Lambda package storage
+Resources:
+  Artifacts:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${AWS::StackName}-${AWS::AccountId}-${AWS::Region}'
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules: [{Status: Enabled, ExpirationInDays: 30}]
+      Tags:
+        - {Key: Project, Value: KambalConnect}
+        - {Key: Environment, Value: Hackathon}
+        - {Key: ManagedBy, Value: InfrastructureAsCode}
+Outputs:
+  Bucket:
+    Value: !Ref Artifacts

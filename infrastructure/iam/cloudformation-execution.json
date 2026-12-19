@@ -1,0 +1,316 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "LambdaRolesOnly",
+      "Effect": "Allow",
+      "Action": [
+        "iam:PassRole"
+      ],
+      "Resource": [
+        "arn:aws:iam::<ACCOUNT_ID>:role/kambal-connect-hackathon-Api",
+        "arn:aws:iam::<ACCOUNT_ID>:role/kambal-connect-hackathon-Worker"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "lambda.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "Functions",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:CreateFunction",
+        "lambda:UpdateFunctionCode",
+        "lambda:UpdateFunctionConfiguration",
+        "lambda:DeleteFunction",
+        "lambda:GetFunction",
+        "lambda:GetFunctionConfiguration",
+        "lambda:GetFunctionCodeSigningConfig",
+        "lambda:GetFunctionRecursionConfig",
+        "lambda:GetFunctionScalingConfig",
+        "lambda:GetRuntimeManagementConfig",
+        "lambda:GetPolicy",
+        "lambda:AddPermission",
+        "lambda:RemovePermission",
+        "lambda:TagResource",
+        "lambda:ListTags"
+      ],
+      "Resource": [
+        "arn:aws:lambda:ap-south-1:<ACCOUNT_ID>:function:kambal-connect-hackathon-Api",
+        "arn:aws:lambda:ap-south-1:<ACCOUNT_ID>:function:kambal-connect-hackathon-Worker"
+      ]
+    },
+    {
+      "Sid": "ReadPackages",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject"
+      ],
+      "Resource": "arn:aws:s3:::kambal-connect-hackathon-artifacts-<ACCOUNT_ID>-ap-south-1/packages/*.zip",
+      "Condition": {
+        "StringEquals": {
+          "s3:ResourceAccount": "<ACCOUNT_ID>"
+        }
+      }
+    },
+    {
+      "Sid": "PackageBucket",
+      "Effect": "Allow",
+      "Action": [
+        "s3:CreateBucket",
+        "s3:DeleteBucket",
+        "s3:ListBucket",
+        "s3:GetBucketLocation",
+        "s3:GetBucketTagging",
+        "s3:PutBucketTagging",
+        "s3:TagResource",
+        "s3:ListTagsForResource",
+        "s3:GetBucketAbac",
+        "s3:GetBucketPublicAccessBlock",
+        "s3:PutBucketPublicAccessBlock",
+        "s3:GetBucketOwnershipControls",
+        "s3:PutBucketOwnershipControls",
+        "s3:GetEncryptionConfiguration",
+        "s3:PutEncryptionConfiguration",
+        "s3:GetLifecycleConfiguration",
+        "s3:PutLifecycleConfiguration",
+        "s3:GetBucketVersioning",
+        "s3:GetBucketLogging",
+        "s3:GetBucketCORS",
+        "s3:GetBucketNotification",
+        "s3:GetBucketObjectLockConfiguration",
+        "s3:GetBucketWebsite",
+        "s3:GetAccelerateConfiguration",
+        "s3:GetAnalyticsConfiguration",
+        "s3:GetInventoryConfiguration",
+        "s3:GetMetricsConfiguration",
+        "s3:GetReplicationConfiguration",
+        "s3:GetIntelligentTieringConfiguration",
+        "s3:GetBucketMetadataTableConfiguration",
+        "s3:GetBucketDefaultStorageClass"
+      ],
+      "Resource": "arn:aws:s3:::kambal-connect-hackathon-artifacts-<ACCOUNT_ID>-ap-south-1",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "ap-south-1"
+        }
+      }
+    },
+    {
+      "Sid": "DemoTable",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:CreateTable",
+        "dynamodb:UpdateTable",
+        "dynamodb:DeleteTable",
+        "dynamodb:DescribeTable",
+        "dynamodb:DescribeContinuousBackups",
+        "dynamodb:DescribeContributorInsights",
+        "dynamodb:DescribeKinesisStreamingDestination",
+        "dynamodb:DescribeTimeToLive",
+        "dynamodb:GetResourcePolicy",
+        "dynamodb:ListTagsOfResource",
+        "dynamodb:TagResource"
+      ],
+      "Resource": "arn:aws:dynamodb:ap-south-1:<ACCOUNT_ID>:table/kambal-connect-hackathon-operations"
+    },
+    {
+      "Sid": "DemoBus",
+      "Effect": "Allow",
+      "Action": [
+        "events:CreateEventBus",
+        "events:UpdateEventBus",
+        "events:DescribeEventBus",
+        "events:DeleteEventBus",
+        "events:ListTagsForResource",
+        "events:TagResource"
+      ],
+      "Resource": "arn:aws:events:ap-south-1:<ACCOUNT_ID>:event-bus/kambal-connect-hackathon-operations"
+    },
+    {
+      "Sid": "Rules",
+      "Effect": "Allow",
+      "Action": [
+        "events:PutRule",
+        "events:DeleteRule",
+        "events:DescribeRule",
+        "events:PutTargets",
+        "events:RemoveTargets",
+        "events:ListTargetsByRule",
+        "events:ListTagsForResource",
+        "events:TagResource"
+      ],
+      "Resource": [
+        "arn:aws:events:ap-south-1:<ACCOUNT_ID>:rule/kambal-connect-hackathon-recovery",
+        "arn:aws:events:ap-south-1:<ACCOUNT_ID>:rule/kambal-connect-hackathon-operations/kambal-connect-hackathon-cancel"
+      ]
+    },
+    {
+      "Sid": "LogGroups",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:DeleteLogGroup",
+        "logs:PutRetentionPolicy",
+        "logs:ListTagsForResource",
+        "logs:TagResource",
+        "logs:GetDataProtectionPolicy"
+      ],
+      "Resource": [
+        "arn:aws:logs:ap-south-1:<ACCOUNT_ID>:log-group:/aws/lambda/kambal-connect-hackathon-Api",
+        "arn:aws:logs:ap-south-1:<ACCOUNT_ID>:log-group:/aws/lambda/kambal-connect-hackathon-Worker",
+        "arn:aws:logs:ap-south-1:<ACCOUNT_ID>:log-group:/aws/lambda/kambal-connect-hackathon-Api:*",
+        "arn:aws:logs:ap-south-1:<ACCOUNT_ID>:log-group:/aws/lambda/kambal-connect-hackathon-Worker:*"
+      ]
+    },
+    {
+      "Sid": "RegionalReads",
+      "Effect": "Allow",
+      "Action": [
+        "logs:DescribeLogGroups",
+        "logs:DescribeIndexPolicies",
+        "logs:DescribeResourcePolicies",
+        "cognito-idp:DescribeUserPoolDomain"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "ap-south-1"
+        }
+      }
+    },
+    {
+      "Sid": "NewPool",
+      "Effect": "Allow",
+      "Action": [
+        "cognito-idp:CreateUserPool"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "ap-south-1",
+          "aws:RequestTag/Project": "KambalConnect"
+        }
+      }
+    },
+    {
+      "Sid": "DemoPool",
+      "Effect": "Allow",
+      "Action": [
+        "cognito-idp:DescribeUserPool",
+        "cognito-idp:DeleteUserPool",
+        "cognito-idp:UpdateUserPool",
+        "cognito-idp:GetUserPoolMfaConfig",
+        "cognito-idp:ListTagsForResource",
+        "cognito-idp:TagResource",
+        "cognito-idp:CreateUserPoolClient",
+        "cognito-idp:DescribeUserPoolClient",
+        "cognito-idp:UpdateUserPoolClient",
+        "cognito-idp:DeleteUserPoolClient",
+        "cognito-idp:CreateUserPoolDomain",
+        "cognito-idp:DeleteUserPoolDomain",
+        "cognito-idp:CreateGroup",
+        "cognito-idp:DeleteGroup",
+        "cognito-idp:GetGroup",
+        "cognito-idp:UpdateGroup"
+      ],
+      "Resource": "arn:aws:cognito-idp:ap-south-1:<ACCOUNT_ID>:userpool/ap-south-1_*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/Project": "KambalConnect"
+        }
+      }
+    },
+    {
+      "Sid": "NewAmplifySite",
+      "Effect": "Allow",
+      "Action": [
+        "amplify:CreateApp"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "ap-south-1",
+          "aws:RequestTag/Project": "KambalConnect"
+        }
+      }
+    },
+    {
+      "Sid": "NewBranch",
+      "Effect": "Allow",
+      "Action": [
+        "amplify:CreateBranch"
+      ],
+      "Resource": "arn:aws:amplify:ap-south-1:<ACCOUNT_ID>:apps/*/branches/main",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Project": "KambalConnect"
+        }
+      }
+    },
+    {
+      "Sid": "StaticSite",
+      "Effect": "Allow",
+      "Action": [
+        "amplify:GetApp",
+        "amplify:UpdateApp",
+        "amplify:DeleteApp",
+        "amplify:ListTagsForResource",
+        "amplify:TagResource"
+      ],
+      "Resource": "arn:aws:amplify:ap-south-1:<ACCOUNT_ID>:apps/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/Project": "KambalConnect"
+        }
+      }
+    },
+    {
+      "Sid": "MainBranch",
+      "Effect": "Allow",
+      "Action": [
+        "amplify:GetBranch",
+        "amplify:UpdateBranch",
+        "amplify:DeleteBranch",
+        "amplify:ListTagsForResource",
+        "amplify:TagResource"
+      ],
+      "Resource": "arn:aws:amplify:ap-south-1:<ACCOUNT_ID>:apps/*/branches/main",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/Project": "KambalConnect"
+        }
+      }
+    },
+    {
+      "Sid": "NewGateway",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:POST"
+      ],
+      "Resource": "arn:aws:apigateway:ap-south-1::/apis",
+      "Condition": {
+        "StringEquals": {
+          "apigateway:Request/ApiName": "kambal-connect-hackathon"
+        }
+      }
+    },
+    {
+      "Sid": "DemoApi",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:GET",
+        "apigateway:PATCH",
+        "apigateway:DELETE"
+      ],
+      "Resource": "arn:aws:apigateway:ap-south-1::/apis/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/Project": "KambalConnect"
+        }
+      }
+    }
+  ]
+}

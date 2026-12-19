@@ -10,6 +10,8 @@ from typing import Protocol
 from app.services.core import now, require, validate
 
 SOURCE = Path(__file__).resolve().parents[3] / "frontend/src/data/scenario.json"
+if not SOURCE.is_file():
+    SOURCE = Path(__file__).resolve().parents[1] / "scenario.json"
 COLLECTIONS = (
     "shelters",
     "warehouses",

@@ -65,6 +65,10 @@ def save_shelter(s, body, key=None):
 
 def save_request(s, body, key=None):
     data = body.model_dump(exclude_none=True)
+    original_message = data.pop("originalMessage", None)
+    confirmed = data.pop("confirmed", False)
+    if original_message:
+        require(confirmed, "Review and confirm the extracted fields first.", 422)
     if key:
         old = find(s["requests"], key)
         require(old["status"] == "Open", "Only open requests can be revised.")
@@ -86,11 +90,14 @@ def save_request(s, body, key=None):
                 if hid == shelter["id"] and quantity > 0
             ]
         data = {**old, **data}
+        original_message = data.pop("originalMessage", None)
         data.pop("received", None)
     h = find(s["shelters"], data["shelterId"])
     h["location"] = data.pop("location", h["location"])
     data.update(id=uid("REQ"), status="Open", createdAt=now())
     ReliefRequest.model_validate(data)
+    if original_message:
+        data["originalMessage"] = original_message
     count = next((i["quantity"] for i in data["items"] if i["category"] == "Blankets"), 0)
     require(
         count == max(0, data["people"] - data["existing"]),

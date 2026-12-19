@@ -22,6 +22,7 @@ import {
   Activity,
 } from 'lucide-react'
 import { offline } from '../services/api'
+import { cloudSignIn, signOut } from '../services/auth'
 import { useDemo } from '../hooks/useDemo'
 import { dateFormat, initials, matches, ago } from '../utils/format'
 import { Dialog, Empty } from '../components/UI'
@@ -138,7 +139,7 @@ function SearchBox({ close }: { close: () => void }) {
 }
 type Overlay = 'search' | 'profile' | 'notifications' | 'mobile'
 export default function Shell() {
-  const { s, m } = useDemo()
+  const { s, m, live, guest, exitGuest, login } = useDemo()
   const { settings: p } = s
   const [collapsed, setCollapsed] = useState(false)
   const [overlay, show] = useState<Overlay | null>(null)
@@ -166,7 +167,9 @@ export default function Shell() {
     return () => window.removeEventListener('keydown', shortcuts)
   }, [])
   const alerts = p.alerts ? m.critical : []
-  const events = p.activity ? s.events.slice(0, 6) : []
+  const events = p.activity
+    ? s.events.filter((e) => e.name !== 'InventoryUpdated').slice(0, 10)
+    : []
   return (
     <div className={'shell ' + (collapsed ? 'collapsed' : '')}>
       <a className="skip" href="#content">
@@ -209,8 +212,19 @@ export default function Shell() {
           <Clock />
           <span className="demo">
             <i />
-            {offline ? 'Offline demo' : 'SQLite demo'}
+            {guest
+              ? 'Guest preview'
+              : offline
+                ? 'Offline demo'
+                : live?.mode === 'AWS'
+                  ? 'AWS demo'
+                  : 'SQLite demo'}
           </span>
+          {guest && (
+            <button className="btn primary small header-login" onClick={() => login()}>
+              Coordinator Login
+            </button>
+          )}
           <button
             className="icon-btn bell"
             aria-label="Notifications"
@@ -243,12 +257,52 @@ export default function Shell() {
                     <Settings size={16} />
                     Profile & settings
                   </Link>
+                  {cloudSignIn && !guest && (
+                    <button
+                      type="button"
+                      className="popover-action"
+                      onClick={() => {
+                        close()
+                        void signOut()
+                      }}
+                    >
+                      Sign out
+                    </button>
+                  )}
+                  {guest && (
+                    <button
+                      type="button"
+                      className="popover-action"
+                      onClick={() => {
+                        close()
+                        exitGuest()
+                      }}
+                    >
+                      Back to overview
+                    </button>
+                  )}
                 </div>
               </>
             )}
           </div>
         </header>
         <main id="content">
+          {guest && (
+            <div className="guest-banner" role="note">
+              <span>
+                <strong>Read-only guest preview</strong> · Exploring synthetic Delhi NCR data.
+                Changes are not saved to AWS.
+              </span>
+              <div className="actions">
+                <button className="btn small" onClick={exitGuest}>
+                  Overview
+                </button>
+                <button className="btn primary small" onClick={() => login()}>
+                  Coordinator Login
+                </button>
+              </div>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>
@@ -260,6 +314,11 @@ export default function Shell() {
       {overlay === 'notifications' && (
         <Dialog title="Notifications" close={close} drawer>
           <div className="results">
+            {p.alerts && live?.weather.advisory && (
+              <Link to="/weather" onClick={close}>
+                {live.weather.advisory}
+              </Link>
+            )}
             {alerts.map((h) => (
               <Link key={h.id} onClick={close} to={'/shelters?view=' + h.id}>
                 <TriangleAlert className="danger" size={18} />

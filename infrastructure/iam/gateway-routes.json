@@ -1,0 +1,33 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CreateApiChildren",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:POST"
+      ],
+      "Resource": [
+        "arn:aws:apigateway:ap-south-1::/apis/<API_ID>/routes",
+        "arn:aws:apigateway:ap-south-1::/apis/<API_ID>/integrations",
+        "arn:aws:apigateway:ap-south-1::/apis/<API_ID>/stages",
+        "arn:aws:apigateway:ap-south-1::/apis/<API_ID>/authorizers"
+      ]
+    },
+    {
+      "Sid": "ManageApiChildren",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:GET",
+        "apigateway:PATCH",
+        "apigateway:DELETE"
+      ],
+      "Resource": [
+        "arn:aws:apigateway:ap-south-1::/apis/<API_ID>/routes/*",
+        "arn:aws:apigateway:ap-south-1::/apis/<API_ID>/integrations/*",
+        "arn:aws:apigateway:ap-south-1::/apis/<API_ID>/stages/*",
+        "arn:aws:apigateway:ap-south-1::/apis/<API_ID>/authorizers/*"
+      ]
+    }
+  ]
+}

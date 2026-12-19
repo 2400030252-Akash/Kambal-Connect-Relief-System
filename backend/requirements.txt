@@ -6,3 +6,6 @@ boto3>=1.40,<2
 httpx>=0.28,<1
 pytest>=8.4,<10
 ortools==9.15.6755
+mangum>=0.19,<1
+moto[dynamodb]>=5.1,<6
+PyYAML>=6,<7

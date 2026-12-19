@@ -1,0 +1,43 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "RemoveDemoStacks",
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:DeleteStack"
+      ],
+      "Resource": [
+        "arn:aws:cloudformation:ap-south-1:<ACCOUNT_ID>:stack/kambal-connect-hackathon/*",
+        "arn:aws:cloudformation:ap-south-1:<ACCOUNT_ID>:stack/kambal-connect-hackathon-artifacts/*"
+      ]
+    },
+    {
+      "Sid": "ListPackages",
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListBucket"
+      ],
+      "Resource": "arn:aws:s3:::kambal-connect-hackathon-artifacts-<ACCOUNT_ID>-ap-south-1",
+      "Condition": {
+        "StringEquals": {
+          "s3:prefix": "packages/",
+          "s3:ResourceAccount": "<ACCOUNT_ID>"
+        }
+      }
+    },
+    {
+      "Sid": "RemovePackages",
+      "Effect": "Allow",
+      "Action": [
+        "s3:DeleteObject"
+      ],
+      "Resource": "arn:aws:s3:::kambal-connect-hackathon-artifacts-<ACCOUNT_ID>-ap-south-1/packages/*.zip",
+      "Condition": {
+        "StringEquals": {
+          "s3:ResourceAccount": "<ACCOUNT_ID>"
+        }
+      }
+    }
+  ]
+}

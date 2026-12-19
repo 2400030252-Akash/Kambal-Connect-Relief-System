@@ -1,10 +1,11 @@
+import { cloudSignIn, signOut } from '../services/auth'
 import { useState } from 'react'
 import { Settings2, Unplug, RotateCcw, Save } from 'lucide-react'
 import { useDemo } from '../hooks/useDemo'
 import { Heading, Panel, Dialog, Field, Options, Badge } from '../components/UI'
 import { languages, type Settings as Profile } from '../types/domain'
 export default function Settings() {
-  const { s, send, live } = useDemo()
+  const { s, send, live, guest, exitGuest, login } = useDemo()
   const p = s.settings
   const [reset, confirmReset] = useState(false)
   return (
@@ -62,27 +63,68 @@ export default function Settings() {
         <div className="space-y-5">
           <Panel title="Integrations" icon={Unplug}>
             <div className="pad space-y-4">
-              {['Amazon Bedrock', 'DynamoDB', 'Lambda', 'EventBridge', 'Weather API'].map(
-                (name) => (
-                  <div className="between" key={name}>
-                    {name}
-                    <Badge value="Not connected" />
-                  </div>
-                ),
-              )}
+              {(guest
+                ? [
+                    ['Demo mode', 'Read-only preview'],
+                    ['AWS API & DynamoDB', 'Login required'],
+                    ['Amazon Bedrock', 'Fallback mode'],
+                    ['Amazon Transcribe', 'Disabled'],
+                    ['Weather', 'Simulated'],
+                  ]
+                : (live
+                    ? Object.keys(live.integrations)
+                    : ['Amazon Bedrock', 'DynamoDB', 'Lambda', 'EventBridge', 'Weather API']
+                  ).map((name) => [name, live?.integrations[name] ?? 'Not connected'])
+              ).map(([name, value]) => (
+                <div className="between" key={name}>
+                  {name}
+                  <Badge value={value} />
+                </div>
+              ))}
             </div>
           </Panel>
           <Panel title="Demo data" icon={RotateCcw}>
             <div className="pad space-y-4">
               <p>
-                {live
-                  ? 'Operations are stored in SQLite. Preferences stay in this browser.'
-                  : 'Changes are stored in this browser.'}{' '}
-                Use fictional records only.
+                {guest
+                  ? 'Read-only guest preview using synthetic Delhi NCR records. No writes are sent to AWS.'
+                  : live
+                    ? (live.mode === 'AWS'
+                        ? 'Operations are stored in DynamoDB.'
+                        : 'Operations are stored in SQLite.') + ' Preferences stay in this browser.'
+                    : 'Changes are stored in this browser.'}{' '}
+                {!guest &&
+                  (live?.mode === 'AWS'
+                    ? 'Synthetic Delhi shelter records only. Bedrock runs in fallback mode and Transcribe is disabled on this account.'
+                    : 'Use fictional records only.')}
               </p>
-              <button className="btn danger" onClick={() => confirmReset(true)}>
-                Reset demo data
-              </button>
+              <div className="actions">
+                {guest ? (
+                  <>
+                    <button className="btn primary" onClick={() => login('/settings')}>
+                      Coordinator Login
+                    </button>
+                    <button className="btn" onClick={exitGuest}>
+                      Exit guest preview
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    {cloudSignIn && (
+                      <button className="btn" onClick={() => void signOut()}>
+                        Sign out
+                      </button>
+                    )}
+                    <button
+                      className="btn danger"
+                      disabled={live && !live.resetEnabled}
+                      onClick={() => confirmReset(true)}
+                    >
+                      Reset demo data
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           </Panel>
         </div>
@@ -91,7 +133,7 @@ export default function Settings() {
         <Dialog title="Reset demo data?" compact close={() => confirmReset(false)}>
           <p>
             {live
-              ? 'This replaces the shared SQLite demo for all coordinators, including all plans, requests and deliveries. It also resets your preferences.'
+              ? 'This replaces the shared demo for all coordinators, including all plans, requests and deliveries. It also resets your preferences.'
               : 'This replaces all local edits, deliveries, requests and preferences with the original scenario.'}
           </p>
           <div className="actions justify-end mt-5">
